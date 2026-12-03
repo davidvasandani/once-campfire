@@ -131,6 +131,9 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://chat.0x1f"), .malformed)
         XCTAssertEqual(error("https://0x7f000001"), .malformed)
         XCTAssertEqual(error("https://[::zz]"), .malformed)
+        XCTAssertNotNil(error("https://[v1.example]"), "IPvFuture is not IPv6")
+        XCTAssertNotNil(error("https://[chat.example.com]"), "a bracketed name is not IPv6")
+        XCTAssertNotNil(error("https://[192.168.0.1]"), "a bracketed IPv4 is not IPv6")
     }
 
     func testGarbageTextIsNotAccepted() {

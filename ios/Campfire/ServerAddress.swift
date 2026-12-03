@@ -70,7 +70,8 @@ enum ServerAddress {
               rawHost.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
             return .failure(.missingHost)
         }
-        if !hostIsUsable(rawHost) { return .failure(.malformed) }
+        let bracketed = authority(of: candidate).hasPrefix("[")
+        if !hostIsUsable(rawHost, bracketed: bracketed) { return .failure(.malformed) }
         let path = components.percentEncodedPath
         if !(path.isEmpty || path == "/") || components.percentEncodedQuery != nil
             || components.percentEncodedFragment != nil {
@@ -103,17 +104,22 @@ enum ServerAddress {
 
     /// Rejects malformed IP literals, which `URLComponents` accepts as
     /// ordinary hosts but Safari refuses (as the WHATWG URL parser does).
-    /// - A bracketed or colon-containing host must be a valid IPv6 address.
+    /// - A bracketed or colon-containing host must be a valid IPv6 address;
+    ///   `bracketed` comes from the authority text, so it holds even if the
+    ///   parsed host lost its brackets.
     /// - A host whose last label is numeric (or `0x` + hex digits) is an IPv4 literal and
     ///   must be a dotted quad of 0-255; shorthand such as `127.1` or `0x7f.1`
     ///   is refused.
     /// Other hosts are names and are left to DNS.
-    static func hostIsUsable(_ rawHost: String) -> Bool {
+    static func hostIsUsable(_ rawHost: String, bracketed: Bool) -> Bool {
         var host = rawHost
         if host.hasPrefix("[") && host.hasSuffix("]") {
             host = String(host.dropFirst().dropLast())
         }
-        if host.contains(":") {
+        // Brackets are only for IPv6 in Safari (no IPvFuture such as
+        // `[v1.example]`), so every bracketed host takes the IPv6 check.
+        if host.contains("[") || host.contains("]") { return false }
+        if bracketed || host.contains(":") {
             var address = in6_addr()
             return inet_pton(AF_INET6, host, &address) == 1
         }
