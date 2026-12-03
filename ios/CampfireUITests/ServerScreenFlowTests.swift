@@ -77,6 +77,25 @@ final class ServerScreenFlowTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["prompt.error"].exists)
     }
 
+    func testCancelChangeServerReturnsToTheServerScreen() {
+        let app = launchConnectAndFinish()
+        app.buttons["home.change"].tap()
+        let field = app.textFields["prompt.address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("http://chat.example.com")
+        app.buttons["prompt.connect"].tap()
+        XCTAssertTrue(app.staticTexts["prompt.error"].waitForExistence(timeout: 2), "invalid replacement rejected")
+
+        let cancel = app.buttons["prompt.cancel"]
+        UITestScrolling.scrollUntilHittable(
+            cancel, in: app.scrollViews.containing(.textField, identifier: "prompt.address").firstMatch)
+        cancel.tap()
+        XCTAssertTrue(app.staticTexts["home.host"].waitForExistence(timeout: 5), "back on the server screen")
+        XCTAssertEqual(app.staticTexts["home.host"].label, "campfire.invalid")
+        XCTAssertTrue(app.buttons["home.retry"].exists, "the failed-load state is kept")
+    }
+
     func testSavedServerOpensSafariAtLaunch() {
         let app = launchConnectAndFinish()
         app.terminate()

@@ -18,7 +18,8 @@ changes.
   pickers, downloads and cookies. The app never sees your credentials or
   cookies.
 - **Server screen** (after **Done**): **Open**, or **Retry** with
-  "Couldn't load <host>" if the first load failed; **Change server**; and
+  "Couldn't load <host>" if the first load failed; **Change server** (its
+  prompt has **Cancel**, back to this screen with nothing changed); and
   **Forget server**.
 - **Forget server**: also offered on the prompt when the saved address no
   longer validates, so you can reset without connecting elsewhere. It calls

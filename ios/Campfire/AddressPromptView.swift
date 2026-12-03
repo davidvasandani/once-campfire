@@ -8,6 +8,9 @@ struct AddressPromptView: View {
     let onConnect: (String) -> Void
     /// Set only when a saved value no longer validates.
     var onForget: (() -> Void)? = nil
+    /// Set only when Change server opened the prompt; returns to the server
+    /// screen unchanged.
+    var onCancel: (() -> Void)? = nil
 
     @State private var text = ""
     @State private var confirmingForget = false
@@ -69,6 +72,15 @@ struct AddressPromptView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .accessibilityIdentifier("prompt.connect")
+
+            if let onCancel {
+                Button(action: onCancel) {
+                    Text("Cancel").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("prompt.cancel")
+            }
 
             if onForget != nil {
                 Button(role: .destructive) {

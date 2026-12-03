@@ -50,6 +50,7 @@ final class AppModel {
         case .success(let origin):
             store.save(origin)
             savedValueInvalid = false
+            changingFrom = nil
             startBrowsing(origin)
         case .failure(let error):
             state = .addressPrompt(error)
@@ -80,8 +81,27 @@ final class AppModel {
     /// Back to the prompt. The saved origin stays until the next valid
     /// connect, and website data is not cleared (Forget is the reset).
     func changeServer() {
-        guard case .serverHome = state, !isForgetting else { return }
+        guard case .serverHome(let origin, let loadFailed) = state, !isForgetting else { return }
+        changingFrom = (origin, loadFailed)
         state = .addressPrompt(nil)
+    }
+
+    /// The server screen that Change server left, kept so the prompt can
+    /// offer Cancel. Cleared by a valid connect or Forget.
+    private var changingFrom: (origin: ServerOrigin, loadFailed: Bool)?
+
+    /// True on a prompt opened by Change server.
+    var canCancelChange: Bool {
+        guard case .addressPrompt = state else { return false }
+        return changingFrom != nil
+    }
+
+    /// Cancel on that prompt: back to the same server screen. Nothing is
+    /// saved or cleared.
+    func cancelChange() {
+        guard case .addressPrompt = state, !isForgetting, let from = changingFrom else { return }
+        changingFrom = nil
+        state = .serverHome(from.origin, loadFailed: from.loadFailed)
     }
 
     /// True on the prompt while a saved value exists that no longer
@@ -112,6 +132,7 @@ final class AppModel {
         await clearer.clearWebsiteData()
         store.clear()
         savedValueInvalid = false
+        changingFrom = nil
         isForgetting = false
         state = .addressPrompt(nil)
     }

@@ -28,7 +28,8 @@ struct RootView: View {
                 error: error,
                 isForgetting: model.isForgetting,
                 onConnect: { model.connect($0) },
-                onForget: model.canForgetFromPrompt ? { Task { await model.forget() } } : nil
+                onForget: model.canForgetFromPrompt ? { Task { await model.forget() } } : nil,
+                onCancel: model.canCancelChange ? { model.cancelChange() } : nil
             )
         case .browsing:
             // Covered by the Safari view. Done replaces it with the server screen.

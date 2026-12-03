@@ -54,6 +54,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertEqual(error.label, "Use an https:// address.")
         XCTAssertTrue(field.exists, "still on the prompt")
         XCTAssertFalse(app.buttons["prompt.forget"].exists, "no saved server, so no Forget")
+        XCTAssertFalse(app.buttons["prompt.cancel"].exists, "not opened by Change server, so no Cancel")
     }
 
     /// A saved value that no longer validates can be forgotten from the

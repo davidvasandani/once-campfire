@@ -264,6 +264,39 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(clearer.calls, 0, "change server does not clear website data")
     }
 
+    func testCancelChangeReturnsToTheSameServerScreen() throws {
+        store.save(try origin("https://chat.teemay.org"))
+        let model = makeModel()
+        model.initialLoad(success: false)
+        model.safariDone()
+        XCTAssertFalse(model.canCancelChange, "only offered on the prompt")
+        model.changeServer()
+        XCTAssertTrue(model.canCancelChange)
+        model.connect("http://not-valid.example")
+        XCTAssertTrue(model.canCancelChange, "a rejected address keeps Cancel")
+        model.cancelChange()
+        XCTAssertEqual(model.state, .serverHome(try origin("https://chat.teemay.org"), loadFailed: true))
+        XCTAssertEqual(defaults.string(forKey: ServerStore.key), "https://chat.teemay.org")
+        XCTAssertEqual(clearer.calls, 0)
+        XCTAssertFalse(model.canCancelChange)
+        model.cancelChange()
+        XCTAssertEqual(model.state, .serverHome(try origin("https://chat.teemay.org"), loadFailed: true), "no-op off the prompt")
+    }
+
+    func testNoCancelOnPromptsNotOpenedByChangeServer() throws {
+        XCTAssertFalse(makeModel().canCancelChange, "first launch")
+        store.save(try origin("https://a.example.com"))
+        let model = makeModel()
+        model.safariDone()
+        model.changeServer()
+        model.connect("https://b.example.com")
+        model.safariDone()
+        model.changeServer()
+        model.cancelChange()
+        XCTAssertEqual(model.state, .serverHome(try origin("https://b.example.com"), loadFailed: false),
+                       "Cancel returns to the server most recently connected")
+    }
+
     func testChangeServerThenConnectLoadsNewServer() throws {
         store.save(try origin("https://a.example.com"))
         let model = makeModel()
