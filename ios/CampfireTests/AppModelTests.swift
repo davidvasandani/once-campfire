@@ -402,6 +402,15 @@ final class AppModelTests: XCTestCase {
         model.connect("https://alice:hunter2@chat.example.com")
         XCTAssertEqual(model.state, .addressPrompt(.credentialsNotAllowed))
         XCTAssertNotEqual(model.promptReset, before, "a pasted password is not left in the field")
+
+        for input in ["http://alice:hunter2@chat.example.com", "ftp://alice:hunter2@chat.example.com",
+                      "https://alice:hunter2@chat.example.com/path\u{7}", "https://alice:hunter2@" + String(repeating: "a", count: 2048)] {
+            let previous = model.promptReset
+            model.connect(input)
+            guard case .addressPrompt(let error?) = model.state else { return XCTFail("expected a rejection") }
+            XCTAssertNotEqual(error, .credentialsNotAllowed, "another check fails first: \(error)")
+            XCTAssertNotEqual(model.promptReset, previous, "the draft is cleared whatever error is shown")
+        }
     }
 
     func testPromptOffersNoForgetWithoutAnInvalidSavedValue() async throws {
