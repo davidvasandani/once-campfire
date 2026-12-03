@@ -11,13 +11,21 @@ final class LaunchTests: XCTestCase {
     }
 
     func testThreeLaunchesShowAddressPromptWithinFiveSeconds() {
+        let limit: TimeInterval = 5
         for attempt in 1...3 {
             let app = XCUIApplication()
             app.launchArguments = ["-campfire.serverOrigin", ""]
+            // Monotonic, and started before launch() so startup counts too.
+            let start = ProcessInfo.processInfo.systemUptime
             app.launch()
 
             let field = app.textFields["prompt.address"]
-            XCTAssertTrue(field.waitForExistence(timeout: 5), "launch \(attempt): address prompt not shown within 5 s")
+            let remaining = limit - (ProcessInfo.processInfo.systemUptime - start)
+            let shown = remaining > 0 && field.waitForExistence(timeout: remaining)
+            let elapsed = ProcessInfo.processInfo.systemUptime - start
+            XCTContext.runActivity(named: String(format: "launch %d: address prompt after %.1f s", attempt, elapsed)) { _ in }
+            XCTAssertTrue(shown && elapsed <= limit,
+                          String(format: "launch %d: address prompt not shown within 5 s of launch (%.1f s)", attempt, elapsed))
             XCTAssertTrue(app.buttons["prompt.connect"].exists, "launch \(attempt): Connect missing")
             XCTAssertEqual(app.state, .runningForeground, "launch \(attempt): app not running")
 

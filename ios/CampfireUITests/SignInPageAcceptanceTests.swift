@@ -78,13 +78,13 @@ final class SignInPageAcceptanceTests: XCTestCase {
         field.tap()
         field.typeText(address)
 
-        // One deadline covers both waits; nothing is granted past it.
-        let deadline = Date().addingTimeInterval(Self.deadline)
-        let start = Date()
+        // One monotonic deadline covers both waits; nothing is granted past it.
+        let start = ProcessInfo.processInfo.systemUptime
+        func remaining() -> TimeInterval { Self.deadline - (ProcessInfo.processInfo.systemUptime - start) }
         app.buttons["prompt.connect"].tap()
 
-        let safariShown = app.buttons["Done"].waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow))
-        XCTAssertTrue(safariShown && deadline.timeIntervalSinceNow >= 0,
+        let safariShown = app.buttons["Done"].waitForExistence(timeout: max(0, remaining()))
+        XCTAssertTrue(safariShown && remaining() >= 0,
                       "Safari view not presented within \(Int(Self.deadline)) s of Connect")
         XCTAssertFalse(app.textFields["prompt.address"].exists, "the prompt is gone while browsing")
 
@@ -92,11 +92,11 @@ final class SignInPageAcceptanceTests: XCTestCase {
         // inside a web view count, so the Safari address bar (which shows the
         // host) and the native screens cannot satisfy it.
         var page = Self.signInPage(in: app)
-        while page == nil && deadline.timeIntervalSinceNow > 0 {
+        while page == nil && remaining() > 0 {
             Thread.sleep(forTimeInterval: 0.25)
             page = Self.signInPage(in: app)
         }
-        let elapsed = Date().timeIntervalSince(start)
+        let elapsed = ProcessInfo.processInfo.systemUptime - start
         let sawWebText = page != nil
         let seenAfterDeadline = !sawWebText && Self.signInPage(in: app) != nil
 
