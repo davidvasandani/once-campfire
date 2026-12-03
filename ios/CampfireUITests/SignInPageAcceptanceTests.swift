@@ -102,16 +102,27 @@ final class SignInPageAcceptanceTests: XCTestCase {
         // Stop early if Safari shows its own error page instead.
         // Whether any web content was readable is tracked across every
         // poll, so content that comes and goes still counts.
-        var page = Self.signInPage(in: app)
-        var loadError = page == nil && Self.safariErrorPage(in: app)
-        var readable = Self.readableWebContent(in: app)
-        while page == nil && !loadError && remaining() > 0 {
-            Thread.sleep(forTimeInterval: 0.25)
+        // The time is taken as soon as the sign-in page matches, before any
+        // other query, and the other checks run only when it does not.
+        var page: String?
+        var foundAt: TimeInterval?
+        var loadError = false
+        var readable = false
+        func poll() {
             page = Self.signInPage(in: app)
-            loadError = page == nil && Self.safariErrorPage(in: app)
+            if page != nil {
+                foundAt = ProcessInfo.processInfo.systemUptime
+                return
+            }
+            loadError = Self.safariErrorPage(in: app)
             readable = readable || Self.readableWebContent(in: app)
         }
-        let elapsed = ProcessInfo.processInfo.systemUptime - start
+        poll()
+        while page == nil && !loadError && remaining() > 0 {
+            Thread.sleep(forTimeInterval: 0.25)
+            poll()
+        }
+        let elapsed = (foundAt ?? ProcessInfo.processInfo.systemUptime) - start
         let sawWebText = page != nil
         // One last look at both outcomes: a page or error that appeared
         // since the last poll is reported, not left pending.
@@ -119,7 +130,9 @@ final class SignInPageAcceptanceTests: XCTestCase {
         if !sawWebText && !seenAfterDeadline && !loadError {
             loadError = Self.safariErrorPage(in: app)
         }
-        readable = readable || Self.readableWebContent(in: app)
+        if !sawWebText && !seenAfterDeadline {
+            readable = readable || Self.readableWebContent(in: app)
+        }
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "sign-in-page"
