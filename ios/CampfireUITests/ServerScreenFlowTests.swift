@@ -42,7 +42,11 @@ final class ServerScreenFlowTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(unresolvable)
-        app.buttons["prompt.connect"].tap()
+        // With large text the keyboard can cover Connect.
+        let connect = app.buttons["prompt.connect"]
+        UITestScrolling.scrollUntilHittable(
+            connect, in: app.scrollViews.containing(.textField, identifier: "prompt.address").firstMatch)
+        connect.tap()
 
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "Safari view not presented")
         waitForSafariError(app)

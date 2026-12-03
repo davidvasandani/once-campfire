@@ -83,8 +83,9 @@ final class SignInPageAcceptanceTests: XCTestCase {
         let start = Date()
         app.buttons["prompt.connect"].tap()
 
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: Self.deadline),
-                      "Safari view not presented within \(Int(Self.deadline)) s")
+        let safariShown = app.buttons["Done"].waitForExistence(timeout: max(0, deadline.timeIntervalSinceNow))
+        XCTAssertTrue(safariShown && deadline.timeIntervalSinceNow >= 0,
+                      "Safari view not presented within \(Int(Self.deadline)) s of Connect")
         XCTAssertFalse(app.textFields["prompt.address"].exists, "the prompt is gone while browsing")
 
         // Look for the controls of a supported sign-in page. Only elements
