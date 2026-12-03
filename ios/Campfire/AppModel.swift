@@ -19,8 +19,10 @@ final class AppModel {
     private(set) var state: State = .addressPrompt(nil)
     /// True while Forget is clearing website data. The UI disables actions.
     private(set) var isForgetting = false
-    /// Changes when Forget finishes, so the prompt is rebuilt and drops any
-    /// text typed before it (which might hold a pasted credential).
+    /// Changes when Forget finishes, or when Connect refuses an address for
+    /// carrying a username or password, so the prompt is rebuilt and drops
+    /// the typed text (which might hold a pasted credential) instead of
+    /// leaving it on screen and in the app switcher snapshot.
     private(set) var promptReset = UUID()
     /// Changes each time a new Safari view should be presented.
     private(set) var browsingSession = UUID()
@@ -57,6 +59,8 @@ final class AppModel {
             startBrowsing(origin)
         case .failure(let error):
             state = .addressPrompt(error)
+            // Other rejected drafts stay, so a typo can be corrected.
+            if error == .credentialsNotAllowed { promptReset = UUID() }
         }
     }
 

@@ -394,6 +394,16 @@ final class AppModelTests: XCTestCase {
         XCTAssertNotEqual(model.promptReset, before, "Forget rebuilds the prompt, dropping the draft")
     }
 
+    func testRejectedCredentialsClearThePromptDraft() {
+        let model = makeModel()
+        let before = model.promptReset
+        model.connect("https://chat.example.com/rooms")
+        XCTAssertEqual(model.promptReset, before, "other rejections keep the draft for correction")
+        model.connect("https://alice:hunter2@chat.example.com")
+        XCTAssertEqual(model.state, .addressPrompt(.credentialsNotAllowed))
+        XCTAssertNotEqual(model.promptReset, before, "a pasted password is not left in the field")
+    }
+
     func testPromptOffersNoForgetWithoutAnInvalidSavedValue() async throws {
         let empty = makeModel()
         XCTAssertFalse(empty.canForgetFromPrompt)

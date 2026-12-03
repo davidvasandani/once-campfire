@@ -57,6 +57,28 @@ final class LaunchTests: XCTestCase {
         XCTAssertFalse(app.buttons["prompt.cancel"].exists, "not opened by Change server, so no Cancel")
     }
 
+    /// An address with a password is refused and removed from the field, so
+    /// it is not left on screen or in the app switcher snapshot.
+    func testRejectedCredentialsAreClearedFromTheField() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-campfire.serverOrigin", ""]
+        app.launch()
+
+        let field = app.textFields["prompt.address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("https://alice:hunter2@chat.example.com")
+        app.buttons["prompt.connect"].tap()
+
+        let error = app.staticTexts["prompt.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 2))
+        XCTAssertEqual(error.label,
+                       "Remove the username or password from the address. Sign in on the server's page instead.")
+        let field2 = app.textFields["prompt.address"]
+        XCTAssertTrue(field2.waitForExistence(timeout: 2))
+        XCTAssertFalse((field2.value as? String ?? "").contains("hunter2"), "the password is gone from the field")
+    }
+
     /// A saved value that no longer validates can be forgotten from the
     /// prompt, with confirmation, without connecting anywhere.
     func testInvalidSavedServerCanBeForgottenFromThePrompt() {

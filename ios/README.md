@@ -15,7 +15,8 @@ changes.
   IPv4 addresses not written as a dotted quad (`127.1`), empty name labels,
   and input or saved addresses over 2048 bytes. Internationalized names are
   saved in their `xn--` form and shown in Unicode. Error messages are fixed
-  text and never repeat what you typed.
+  text and never repeat what you typed. An address refused for carrying a
+  username or password is also cleared from the field.
 - **Browsing**: a full-screen Safari view at the saved origin. Safari handles
   navigation, sign-in redirects, certificate and offline error pages, file
   pickers, downloads and cookies. The app never sees your credentials or
