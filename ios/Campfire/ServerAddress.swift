@@ -63,29 +63,40 @@ enum ServerAddress {
         if trimmed.isEmpty { return .failure(.empty) }
         if trimmed.utf8.count > maxBytes { return .failure(.tooLong) }
 
-        let candidate = trimmed.contains("://") ? trimmed : "https://" + trimmed
-        let separator = candidate.range(of: "://")!
+        let separatorBytes = Array("://".utf8)
+        let candidate = trimmed.utf8.firstRange(of: separatorBytes) == nil ? "https://" + trimmed : trimmed
         // A WHATWG parser silently deletes tabs and newlines inside a URL;
         // refuse them, and other controls, instead.
         if candidate.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) {
             return .failure(.malformed)
         }
-        guard candidate[..<separator.lowerBound].lowercased() == "https" else {
+        // The delimiters are ASCII, so the input is split as UTF-8 bytes, as
+        // a URL parser reads it. Swift `Character`s would merge a delimiter
+        // with a following combining mark (`/\u{301}`) and hide it.
+        let bytes = Array(candidate.utf8)
+        let separator = bytes.firstRange(of: separatorBytes)!
+        guard text(bytes[..<separator.lowerBound]).lowercased() == "https" else {
             return .failure(.notHTTPS)
         }
-        let afterScheme = candidate[separator.upperBound...]
+        let afterScheme = bytes[separator.upperBound...]
         // The authority ends at the first `/`, `?`, `#` or `\` (a WHATWG
         // parser reads `\` as `/` in an https URL).
-        let authorityEnd = afterScheme.firstIndex(where: { "/?#\\".contains($0) }) ?? afterScheme.endIndex
+        let authorityEnd = afterScheme.firstIndex(where: { Array("/?#\\".utf8).contains($0) }) ?? afterScheme.endIndex
         let authority = afterScheme[..<authorityEnd]
-        if authority.contains("@") { return .failure(.credentialsNotAllowed) }
-        let (hostText, portText) = splitHostAndPort(authority)
-        if hostText.isEmpty { return .failure(.missingHost) }
+        if authority.contains(UInt8(ascii: "@")) { return .failure(.credentialsNotAllowed) }
+        let (hostBytes, portBytes) = splitHostAndPort(authority)
+        if hostBytes.isEmpty { return .failure(.missingHost) }
+        let hostText = text(hostBytes)
+        let portText = portBytes.map(text)
         let rest = afterScheme[authorityEnd...]
-        guard let url = WebURL(String(candidate)), let host = url.host else {
+        guard let url = WebURL(candidate), let host = url.host else {
             return .failure(.malformed)
         }
-        if !(rest.isEmpty || rest == "/") { return .failure(.notAnOrigin) }
+        if !(rest.isEmpty || rest.elementsEqual("/".utf8)) { return .failure(.notAnOrigin) }
+        // The parser must agree that this is a bare origin before its
+        // serialization is saved.
+        guard url.username == nil, url.password == nil else { return .failure(.credentialsNotAllowed) }
+        guard url.path == "/", url.query == nil, url.fragment == nil else { return .failure(.notAnOrigin) }
 
         // WHATWG accepts `:0`, reads a bare `:` as no port and drops `:443`,
         // so the typed port is checked as text: 1-65535 ASCII digits.
@@ -143,19 +154,26 @@ enum ServerAddress {
     /// The typed host as IDNA first sees it: percent-decoded, compatibility
     /// mapped (fullwidth `１` is `1`), lowercased, ideographic full stops as
     /// dots. Used only to compare with WebURL's result, never to accept.
-    private static func typedForm(of hostText: Substring) -> String {
-        (hostText.removingPercentEncoding ?? String(hostText))
+    private static func typedForm(of hostText: String) -> String {
+        (hostText.removingPercentEncoding ?? hostText)
             .precomposedStringWithCompatibilityMapping
             .lowercased()
             .replacingOccurrences(of: "\u{3002}", with: ".")
             .replacingOccurrences(of: "\u{FF61}", with: ".")
     }
 
-    /// The host text and, if the authority has an explicit `:<port>`, the
-    /// text after the colon. A bracketed IPv6 host's own colons are skipped.
-    private static func splitHostAndPort(_ authority: Substring) -> (host: Substring, port: Substring?) {
-        let hostEnd = authority.lastIndex(of: "]") ?? authority.startIndex
-        guard let colon = authority[hostEnd...].lastIndex(of: ":") else { return (authority, nil) }
-        return (authority[..<colon], authority[authority.index(after: colon)...])
+    /// The host and, if the authority has an explicit `:<port>`, the bytes
+    /// after the colon. A bracketed IPv6 host's own colons are skipped.
+    private static func splitHostAndPort(_ authority: ArraySlice<UInt8>)
+        -> (host: ArraySlice<UInt8>, port: ArraySlice<UInt8>?) {
+        let hostEnd = authority.lastIndex(of: UInt8(ascii: "]")) ?? authority.startIndex
+        guard let colon = authority[hostEnd...].lastIndex(of: UInt8(ascii: ":")) else { return (authority, nil) }
+        return (authority[..<colon], authority[(colon + 1)...])
+    }
+
+    /// UTF-8 bytes cut at ASCII delimiters, back as text. Cutting there
+    /// never splits a multi-byte character.
+    private static func text(_ bytes: ArraySlice<UInt8>) -> String {
+        String(decoding: bytes, as: UTF8.self)
     }
 }

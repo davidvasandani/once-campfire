@@ -237,6 +237,19 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(origin("https://chat.example.com:443"), "https://chat.example.com")
     }
 
+    /// Swift would merge a delimiter and a following combining mark into one
+    /// `Character`; the URL parser still sees the delimiter.
+    func testDelimitersFollowedByCombiningMarksAreFound() {
+        XCTAssertEqual(error("https://chat.example.com/\u{301}x"), .notAnOrigin)
+        XCTAssertEqual(error("https://chat.example.com/\u{301}"), .notAnOrigin)
+        XCTAssertEqual(error("https://chat.example.com?\u{301}x=1"), .notAnOrigin)
+        XCTAssertEqual(error("https://chat.example.com#\u{301}a"), .notAnOrigin)
+        XCTAssertEqual(error("https://chat.example.com\\\u{301}x"), .notAnOrigin)
+        XCTAssertEqual(error("https://user@\u{301}chat.example.com"), .credentialsNotAllowed)
+        XCTAssertEqual(error("https://chat.example.com:\u{301}443"), .malformed)
+        XCTAssertEqual(error("https://[::1]\u{301}:443"), .malformed)
+    }
+
     func testBackslashEndsTheAuthority() {
         XCTAssertEqual(error("https://chat.example.com\\rooms"), .notAnOrigin)
         XCTAssertEqual(error("https://evil.example\\@chat.example.com"), .notAnOrigin)
