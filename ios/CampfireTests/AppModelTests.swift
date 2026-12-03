@@ -16,6 +16,24 @@ final class FakeClearer: WebsiteDataClearing {
     }
 }
 
+/// A clearer that stays suspended until `finish()`, to act while Forget is
+/// in progress.
+@MainActor
+final class SuspendedClearer: WebsiteDataClearing {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private(set) var started = false
+
+    func clearWebsiteData() async {
+        started = true
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func finish() {
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
 @MainActor
 final class AppModelTests: XCTestCase {
     private var suiteName: String!
@@ -336,5 +354,31 @@ final class AppModelTests: XCTestCase {
         XCTAssertFalse(model.canForgetFromPrompt, "a valid saved server is forgotten from the server screen")
         await model.forget()
         XCTAssertEqual(clearer.calls, 0)
+    }
+
+    /// Connect while Forget (from the invalid-address prompt) is clearing is
+    /// ignored, so Forget cannot delete a server saved in the meantime.
+    func testConnectIsIgnoredWhileForgetting() async {
+        defaults.set("http://chat.teemay.org", forKey: ServerStore.key)
+        let suspended = SuspendedClearer()
+        let model = AppModel(store: store, clearer: suspended)
+        model.launch()
+        XCTAssertTrue(model.canForgetFromPrompt)
+
+        let forgetting = Task { await model.forget() }
+        while !suspended.started { await Task.yield() }
+        XCTAssertTrue(model.isForgetting)
+
+        model.connect("https://chat.example.com")
+        XCTAssertEqual(model.state, .addressPrompt(.storedAddressInvalid), "Connect ignored while forgetting")
+        XCTAssertEqual(defaults.string(forKey: ServerStore.key), "http://chat.teemay.org", "nothing saved")
+
+        suspended.finish()
+        await forgetting.value
+        XCTAssertEqual(model.state, .addressPrompt(nil))
+        XCTAssertNil(defaults.object(forKey: ServerStore.key))
+
+        model.connect("https://chat.example.com")
+        XCTAssertEqual(defaults.string(forKey: ServerStore.key), "https://chat.example.com", "Connect works again")
     }
 }

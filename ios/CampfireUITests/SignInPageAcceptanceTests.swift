@@ -13,7 +13,10 @@ import XCTest
 /// - fail: Safari or the sign-in page appeared only after the deadline, or
 ///   Safari showed its own load error page (`safariErrorPage(in:)`) instead;
 /// - skip (PENDING MANUAL VERIFICATION): XCUITest could tell neither a
-///   supported sign-in page nor a Safari error page by the deadline. The screenshot is kept, but a skip is not a pass.
+///   supported sign-in page nor a Safari error page by the deadline.
+///
+/// The page recognisers read English text, so run it on an English
+/// simulator. On another language it can only skip as pending, never pass. The screenshot is kept, but a skip is not a pass.
 @MainActor
 final class SignInPageAcceptanceTests: XCTestCase {
     /// SC-003's limit, measured from the Connect tap.
@@ -48,9 +51,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         app.launchArguments = ["-campfire.serverOrigin", unresolvable]
         app.launch()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "saved address opens Safari")
-        let safariError = app.webViews.staticTexts
-            .matching(NSPredicate(format: "label CONTAINS[c] 'open the page'")).firstMatch
-        XCTAssertTrue(safariError.waitForExistence(timeout: 30), "Safari's error page shown")
+        UITestSafari.waitForLoadToFinish(app)
         tapSafariDone(app)
         XCTAssertTrue(app.buttons["home.forget"].waitForExistence(timeout: 5), "Done returns to the server screen")
         app.buttons["home.forget"].tap()

@@ -13,15 +13,6 @@ final class ServerScreenFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Safari's own "can't open the page" error, read from its web view. The
-    /// failed-load report reaches the app with it, so Done is tapped only
-    /// after the model has heard about the failure, not after a fixed sleep.
-    private func waitForSafariError(_ app: XCUIApplication) {
-        let message = app.webViews.staticTexts
-            .matching(NSPredicate(format: "label CONTAINS[c] 'open the page'")).firstMatch
-        XCTAssertTrue(message.waitForExistence(timeout: 30), "Safari's error page shown")
-    }
-
     /// Safari's toolbar lives in a remote view service. `XCUIElement.tap()` on
     /// its Done button does not reach it (iOS 18.6 Simulator), but a tap at
     /// the button's coordinates does.
@@ -49,7 +40,7 @@ final class ServerScreenFlowTests: XCTestCase {
         connect.tap()
 
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "Safari view not presented")
-        waitForSafariError(app)
+        UITestSafari.waitForLoadToFinish(app)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "safari-error-page"
         shot.lifetime = .keepAlways
@@ -73,7 +64,7 @@ final class ServerScreenFlowTests: XCTestCase {
 
         app.buttons["home.retry"].tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "Retry presents a new Safari view")
-        waitForSafariError(app)
+        UITestSafari.waitForLoadToFinish(app)
         tapSafariDone(app)
         XCTAssertTrue(app.buttons["home.retry"].waitForExistence(timeout: 5), "the retried load failed again")
     }

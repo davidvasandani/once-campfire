@@ -145,3 +145,20 @@ enum UITestScrolling {
         XCTAssertTrue(visible(), "\(element) not reachable by scrolling", file: file, line: line)
     }
 }
+
+@MainActor
+enum UITestSafari {
+    /// Waits until the Safari view reports its page loaded, then a moment
+    /// more, so the app has had the initial-load report before Done.
+    /// Safari's view service marks its browser view with the identifier
+    /// `BrowserView?IsPageLoaded=true…` once a load (or its error page) is
+    /// done. That identifier is not localized, so this works on a simulator
+    /// in any language, unlike matching Safari's error text.
+    static func waitForLoadToFinish(_ app: XCUIApplication,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let loaded = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'BrowserView?IsPageLoaded=true'")).firstMatch
+        XCTAssertTrue(loaded.waitForExistence(timeout: 30), "Safari finished loading", file: file, line: line)
+        Thread.sleep(forTimeInterval: 1)
+    }
+}

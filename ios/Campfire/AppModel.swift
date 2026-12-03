@@ -43,7 +43,9 @@ final class AppModel {
     }
 
     func connect(_ text: String) {
-        guard case .addressPrompt = state else { return }
+        // Forget can run from the prompt; a Connect during it would be saved
+        // and then deleted when Forget resumes.
+        guard case .addressPrompt = state, !isForgetting else { return }
         switch ServerAddress.parse(text) {
         case .success(let origin):
             store.save(origin)
