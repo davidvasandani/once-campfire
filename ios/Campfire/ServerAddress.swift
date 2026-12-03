@@ -145,11 +145,87 @@ enum ServerAddress {
         let lower = last.lowercased()
         let numeric = !last.isEmpty && (last.allSatisfy { $0.isASCII && $0.isNumber }
             || (lower.hasPrefix("0x") && lower.dropFirst(2).allSatisfy { $0.isASCII && $0.isHexDigit }))
+        // An `xn--` label must decode as Punycode to a valid non-ASCII
+        // label, or Safari's IDNA step refuses the host (`xn--a.example`).
+        for label in labels where label.lowercased().hasPrefix("xn--") {
+            if !isValidACELabel(label.lowercased()) { return false }
+        }
         guard numeric else { return true }
         // WHATWG ignores one trailing dot on an IPv4 host (`192.168.0.10.`).
         let quad = host.hasSuffix(".") ? String(host.dropLast()) : host
         var address = in_addr()
         return inet_pton(AF_INET, quad, &address) == 1
+    }
+
+    /// UTS #46 check of an `xn--` label: the rest must decode as Punycode
+    /// (RFC 3492) to a non-empty, NFC, not-all-ASCII label whose characters
+    /// are allowed in a name.
+    static func isValidACELabel(_ label: String) -> Bool {
+        guard let decoded = punycodeDecode(String(label.dropFirst(4))), !decoded.isEmpty else { return false }
+        let text = String(String.UnicodeScalarView(decoded))
+        return !decoded.allSatisfy(\.isASCII)
+            && text.precomposedStringWithCanonicalMapping.unicodeScalars.elementsEqual(decoded)
+            && decoded.allSatisfy(isAllowedInName)
+    }
+
+    /// RFC 3492 Punycode decoding; nil for any malformed input.
+    static func punycodeDecode(_ input: String) -> [Unicode.Scalar]? {
+        let base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700
+        guard input.unicodeScalars.allSatisfy(\.isASCII) else { return nil }
+        var output: [Unicode.Scalar] = []
+        var rest = Substring(input)
+        if let dash = input.lastIndex(of: "-") {
+            output = input[..<dash].unicodeScalars.map { $0 }
+            rest = input[input.index(after: dash)...]
+        }
+        func adapt(_ delta: Int, _ count: Int, _ first: Bool) -> Int {
+            var delta = first ? delta / damp : delta / 2
+            delta += delta / count
+            var k = 0
+            while delta > ((base - tMin) * tMax) / 2 {
+                delta /= base - tMin
+                k += base
+            }
+            return k + (base - tMin + 1) * delta / (delta + skew)
+        }
+        var n = 0x80, i = 0, bias = 72
+        var digits = rest.unicodeScalars.makeIterator()
+        var next = digits.next()
+        while next != nil {
+            let oldI = i
+            var w = 1
+            var k = base
+            while true {
+                guard let c = next else { return nil }
+                next = digits.next()
+                let digit: Int
+                switch c.value {
+                case 0x61...0x7A: digit = Int(c.value) - 0x61
+                case 0x41...0x5A: digit = Int(c.value) - 0x41
+                case 0x30...0x39: digit = Int(c.value) - 0x30 + 26
+                default: return nil
+                }
+                let (dw, o1) = digit.multipliedReportingOverflow(by: w)
+                let (sum, o2) = i.addingReportingOverflow(dw)
+                guard !o1, !o2 else { return nil }
+                i = sum
+                let t = k <= bias ? tMin : (k >= bias + tMax ? tMax : k - bias)
+                if digit < t { break }
+                let (nw, o3) = w.multipliedReportingOverflow(by: base - t)
+                guard !o3 else { return nil }
+                w = nw
+                k += base
+            }
+            let count = output.count + 1
+            bias = adapt(i - oldI, count, oldI == 0)
+            let (nn, o4) = n.addingReportingOverflow(i / count)
+            guard !o4, let scalar = Unicode.Scalar(UInt32(clamping: nn)), nn <= 0x10FFFF else { return nil }
+            n = nn
+            i %= count
+            output.insert(scalar, at: i)
+            i += 1
+        }
+        return output
     }
 
     /// ASCII letters, digits, `-`, `_` and `.`, and non-ASCII letters, marks

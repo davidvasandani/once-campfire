@@ -153,6 +153,21 @@ final class ServerAddressTests: XCTestCase {
                          "a non-ASCII name is allowed")
         XCTAssertNoThrow(try ServerAddress.parse("https://例え.テスト").get(), "a non-Latin name is allowed")
         XCTAssertNoThrow(try ServerAddress.parse("https://my_host.example.com").get(), "underscore is allowed")
+        XCTAssertNoThrow(try ServerAddress.parse("https://xn--bcher-kva.example").get(), "valid Punycode (bücher)")
+        XCTAssertNoThrow(try ServerAddress.parse("https://XN--BCHER-KVA.example").get(), "Punycode is case-insensitive")
+    }
+
+    /// Safari's IDNA step refuses these `xn--` labels.
+    func testMalformedPunycodeLabelsAreRejected() {
+        XCTAssertNotNil(error("https://xn--a.example"), "decodes to a control character")
+        XCTAssertNotNil(error("https://xn--.example"), "empty")
+        XCTAssertNotNil(error("https://xn--abc-.example"), "decodes to all-ASCII")
+        XCTAssertNotNil(error("https://chat.xn--99999999999999999999.example"), "overflows")
+        XCTAssertNotNil(error("https://xn--bcher-kv_.example"), "not a Punycode digit")
+        XCTAssertEqual(ServerAddress.punycodeDecode("bcher-kva").map { String(String.UnicodeScalarView($0)) }, "bücher")
+        XCTAssertEqual(ServerAddress.punycodeDecode("egbpdaj6bu4bxfgehfvwxn").map { String(String.UnicodeScalarView($0)) },
+                       "\u{0644}\u{064A}\u{0647}\u{0645}\u{0627}\u{0628}\u{062A}\u{0643}\u{0644}\u{0645}\u{0648}\u{0634}\u{0639}\u{0631}\u{0628}\u{064A}\u{061F}",
+                       "RFC 3492 sample (A) Arabic")
     }
 
     /// IDNA maps fullwidth digits and dots, so these are IPv4-like hosts
