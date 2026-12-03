@@ -63,10 +63,20 @@ with XcodeGen, and only the `.xcodeproj` is committed. Edit it in Xcode.
 Requires Xcode 26 with an iOS 18 or newer Simulator runtime. The verified
 commands, device and results are in the homelab feature directory
 `specs/vk/9082-build-once-campf/` (`quickstart.md` and `build-record.md`).
+
+Run the UI tests only on a disposable simulator, never on one where you use
+Campfire yourself. The launch argument they use overrides only what the app
+reads: Connect still saves `https://campfire.invalid` as the app's server,
+and the Forget tests delete the saved address and clear all of the app's
+Safari sign-ins. Create one for the purpose, for example:
+
+```sh
+DEV=$(xcrun simctl create campfire-tests "iPhone 16")   # disposable; delete with simctl delete
+```
+
 In short:
 
 ```sh
-DEV=<simulator UDID>
 xcodebuild -project Campfire.xcodeproj -scheme Campfire \
   -destination "id=$DEV" -derivedDataPath DerivedData build-for-testing
 xcodebuild -project Campfire.xcodeproj -scheme Campfire \

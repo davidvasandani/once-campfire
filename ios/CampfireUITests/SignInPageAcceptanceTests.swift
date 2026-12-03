@@ -77,11 +77,15 @@ final class SignInPageAcceptanceTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(address)
+        // With large text the keyboard can cover Connect; scroll before timing.
+        let connect = app.buttons["prompt.connect"]
+        UITestScrolling.scrollUntilHittable(
+            connect, in: app.scrollViews.containing(.textField, identifier: "prompt.address").firstMatch)
 
         // One monotonic deadline covers both waits; nothing is granted past it.
         let start = ProcessInfo.processInfo.systemUptime
         func remaining() -> TimeInterval { Self.deadline - (ProcessInfo.processInfo.systemUptime - start) }
-        app.buttons["prompt.connect"].tap()
+        connect.tap()
 
         let safariShown = app.buttons["Done"].waitForExistence(timeout: max(0, remaining()))
         XCTAssertTrue(safariShown && remaining() >= 0,
