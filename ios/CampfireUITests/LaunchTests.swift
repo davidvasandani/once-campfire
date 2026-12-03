@@ -89,11 +89,12 @@ final class LaunchTests: XCTestCase {
         confirm?.tap()
 
         XCTAssertTrue(app.textFields["prompt.address"].waitForExistence(timeout: 10))
-        XCTAssertNotEqual(app.textFields["prompt.address"].value as? String, draft, "Forget drops the typed draft")
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: app.buttons["prompt.forget"])
         expectation(for: gone, evaluatedWith: error)
         waitForExpectations(timeout: 10)
+        // Forget has finished (its button and the error are gone).
+        XCTAssertNotEqual(app.textFields["prompt.address"].value as? String, draft, "Forget drops the typed draft")
     }
 
     /// Landscape with the largest accessibility text and the URL keyboard up

@@ -163,7 +163,10 @@ final class SignInPageAcceptanceTests: XCTestCase {
     /// Connection Is Not Private"). A refused connection shows a blank page,
     /// which this cannot recognise.
     static func safariErrorPage(in app: XCUIApplication) -> Bool {
-        let error = NSPredicate(format: "label CONTAINS[c] 'open the page' OR label CONTAINS[c] 'connection is not private'")
+        // Safari's own wording only: its message starts "Safari can’t open
+        // the page", and the certificate page's heading is exactly "This
+        // Connection Is Not Private". Ordinary page text cannot match.
+        let error = NSPredicate(format: "label BEGINSWITH 'Safari can’t open the page' OR label BEGINSWITH \"Safari can't open the page\" OR label == 'This Connection Is Not Private'")
         return app.webViews.descendants(matching: .any).matching(error).firstMatch.exists
     }
 
