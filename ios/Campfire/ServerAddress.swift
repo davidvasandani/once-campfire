@@ -146,8 +146,10 @@ enum ServerAddress {
         let numeric = !last.isEmpty && (last.allSatisfy { $0.isASCII && $0.isNumber }
             || (lower.hasPrefix("0x") && lower.dropFirst(2).allSatisfy { $0.isASCII && $0.isHexDigit }))
         guard numeric else { return true }
+        // WHATWG ignores one trailing dot on an IPv4 host (`192.168.0.10.`).
+        let quad = host.hasSuffix(".") ? String(host.dropLast()) : host
         var address = in_addr()
-        return inet_pton(AF_INET, host, &address) == 1
+        return inet_pton(AF_INET, quad, &address) == 1
     }
 
     /// ASCII letters, digits, `-`, `_` and `.`, and non-ASCII letters, marks

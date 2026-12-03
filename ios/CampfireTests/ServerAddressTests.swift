@@ -115,6 +115,7 @@ final class ServerAddressTests: XCTestCase {
     func testValidIPLiteralsAreAccepted() {
         XCTAssertEqual(origin("https://192.168.0.10"), "https://192.168.0.10")
         XCTAssertEqual(origin("10.0.0.1:8443"), "https://10.0.0.1:8443")
+        XCTAssertNoThrow(try ServerAddress.parse("https://192.168.0.10.").get(), "one trailing dot, as WHATWG allows")
         XCTAssertEqual(origin("https://[fe80::1]"), "https://[fe80::1]")
         XCTAssertEqual(origin("https://chat.123abc"), "https://chat.123abc", "not an IP: last label is not numeric")
         XCTAssertEqual(origin("https://chat.0xlab"), "https://chat.0xlab", "not an IP: 0x then non-hex")
@@ -123,6 +124,8 @@ final class ServerAddressTests: XCTestCase {
     /// `URLComponents` accepts these as hosts; Safari refuses them.
     func testMalformedIPLiteralsAreRejected() {
         XCTAssertEqual(error("https://999.999.999.999"), .malformed)
+        XCTAssertEqual(error("https://999.999.999.999."), .malformed)
+        XCTAssertEqual(error("https://127.1."), .malformed)
         XCTAssertEqual(error("https://1.2.3.256"), .malformed)
         XCTAssertEqual(error("1.2.3"), .malformed)
         XCTAssertEqual(error("https://1.2.3.4.5"), .malformed)
