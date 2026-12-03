@@ -11,8 +11,11 @@ changes.
 
 - **Address prompt**: accepts only `https://` origins. It rejects `http://`,
   usernames or passwords in the address, paths, queries and fragments,
-  ports outside 1–65535, malformed IP addresses, and input or saved addresses over 2048 bytes. Error messages are fixed text and never repeat what
-  you typed.
+  ports outside 1–65535, host names Safari's WHATWG/IDNA parser refuses,
+  IPv4 addresses not written as a dotted quad (`127.1`), empty name labels,
+  and input or saved addresses over 2048 bytes. Internationalized names are
+  saved in their `xn--` form and shown in Unicode. Error messages are fixed
+  text and never repeat what you typed.
 - **Browsing**: a full-screen Safari view at the saved origin. Safari handles
   navigation, sign-in redirects, certificate and offline error pages, file
   pickers, downloads and cookies. The app never sees your credentials or
@@ -56,8 +59,15 @@ CampfireUITests/     launch and server-screen UI tests; opt-in network acceptanc
 Campfire.xcodeproj/  committed project and shared scheme "Campfire"
 ```
 
-The project has no Swift packages or third-party code. It was generated once
-with XcodeGen, and only the `.xcodeproj` is committed. Edit it in Xcode.
+The project has one Swift package, pinned to an exact version:
+[swift-url](https://github.com/karwa/swift-url) 0.4.2 (product `WebURL`),
+a WHATWG URL Standard parser with UTS #46 IDNA. The address prompt uses it to
+judge server names the way Safari does, including internationalized names in
+Unicode or `xn--` form (`l·l.cat`, `xn--ll-0ea.cat`). `Package.resolved` under
+`Campfire.xcodeproj/project.xcworkspace` pins the commit; swift-system is
+listed there only because swift-url's manifest names it, and the app does not
+link it. The project was generated once with XcodeGen, and only the
+`.xcodeproj` is committed. Edit it in Xcode.
 
 ## Build and test
 
@@ -89,7 +99,8 @@ xcodebuild -project Campfire.xcodeproj -scheme Campfire \
   -only-testing:CampfireUITests/ServerScreenFlowTests test-without-building
 ```
 
-The unit, launch and server-screen tests need no network.
+The first build fetches the pinned package from GitHub; after that, the unit,
+launch and server-screen tests need no network.
 `ServerScreenFlowTests` connects to `https://campfire.invalid`, which RFC 6761
 reserves so it never resolves; no server is contacted.
 

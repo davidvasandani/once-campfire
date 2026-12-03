@@ -95,8 +95,8 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://chat.example.com:-1"), .malformed)
     }
 
-    /// A bare `:` parses as "no port" in `URLComponents`; rebuilding the URL
-    /// would silently drop it and open port 443.
+    /// A WHATWG parser reads a bare `:` as "no port"; saving that would
+    /// silently open port 443.
     func testEmptyOrNonNumericExplicitPortsAreRejected() {
         XCTAssertEqual(error("https://chat.example.com:"), .malformed)
         XCTAssertEqual(error("https://chat.example.com:/"), .malformed)
@@ -128,7 +128,7 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(origin("https://chat.0xlab"), "https://chat.0xlab", "not an IP: 0x then non-hex")
     }
 
-    /// `URLComponents` accepts these as hosts; Safari refuses them.
+    /// Safari refuses these, or reads them as a different address than typed.
     func testMalformedIPLiteralsAreRejected() {
         XCTAssertEqual(error("https://999.999.999.999"), .malformed)
         XCTAssertEqual(error("https://999.999.999.999."), .malformed)
@@ -148,33 +148,57 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertNotNil(error("https://[192.168.0.1]"), "a bracketed IPv4 is not IPv6")
     }
 
-    /// `URLComponents.host` decodes escapes; a decoded delimiter must not be
-    /// re-escaped into a saved origin Safari cannot load.
+    /// A host is percent-decoded before it is judged; a decoded delimiter
+    /// must not be re-escaped into a saved origin Safari cannot load.
     func testEscapedDelimitersInTheHostAreRejected() {
         for input in ["https://chat%2Fexample.com", "https://chat%3Fexample.com", "https://chat%23x.com",
                       "https://chat%40example.com", "https://chat%25example.com", "https://chat%5Cexample.com",
                       "https://chat%00example.com", "https://chat%7Fexample.com", "https://chat%20example.com"] {
             XCTAssertNotNil(error(input), input)
         }
-        XCTAssertNoThrow(try ServerAddress.parse("https://bücher.example").get(),
-                         "a non-ASCII name is allowed")
-        XCTAssertNoThrow(try ServerAddress.parse("https://例え.テスト").get(), "a non-Latin name is allowed")
-        XCTAssertNoThrow(try ServerAddress.parse("https://my_host.example.com").get(), "underscore is allowed")
-        XCTAssertNoThrow(try ServerAddress.parse("https://xn--bcher-kva.example").get(), "valid Punycode (bücher)")
-        XCTAssertNoThrow(try ServerAddress.parse("https://XN--BCHER-KVA.example").get(), "Punycode is case-insensitive")
     }
 
-    /// Safari's IDNA step refuses these `xn--` labels.
-    func testMalformedPunycodeLabelsAreRejected() {
-        XCTAssertNotNil(error("https://xn--a.example"), "decodes to a control character")
-        XCTAssertNotNil(error("https://xn--.example"), "empty")
-        XCTAssertNotNil(error("https://xn--abc-.example"), "decodes to all-ASCII")
-        XCTAssertNotNil(error("https://chat.xn--99999999999999999999.example"), "overflows")
-        XCTAssertNotNil(error("https://xn--bcher-kv_.example"), "not a Punycode digit")
-        XCTAssertEqual(ServerAddress.punycodeDecode("bcher-kva").map { String(String.UnicodeScalarView($0)) }, "bücher")
-        XCTAssertEqual(ServerAddress.punycodeDecode("egbpdaj6bu4bxfgehfvwxn").map { String(String.UnicodeScalarView($0)) },
-                       "\u{0644}\u{064A}\u{0647}\u{0645}\u{0627}\u{0628}\u{062A}\u{0643}\u{0644}\u{0645}\u{0648}\u{0634}\u{0639}\u{0631}\u{0628}\u{064A}\u{061F}",
-                       "RFC 3492 sample (A) Arabic")
+    /// Internationalized names are judged by UTS #46 (via WebURL), in both
+    /// forms. `l·l.cat` uses the Catalan middle dot, which the earlier
+    /// letters-only allowlist wrongly refused.
+    func testInternationalizedNamesAreAcceptedInUnicodeAndASCIIForm() throws {
+        for input in ["https://l·l.cat", "https://xn--ll-0ea.cat", "https://XN--LL-0EA.cat", "L·L.CAT"] {
+            let parsed = try ServerAddress.parse(input).get()
+            XCTAssertEqual(parsed.url.absoluteString, "https://xn--ll-0ea.cat", input)
+            XCTAssertEqual(parsed.host, "l·l.cat", input)
+        }
+        for input in ["https://bücher.example", "https://xn--bcher-kva.example", "https://XN--BCHER-KVA.example"] {
+            let parsed = try ServerAddress.parse(input).get()
+            XCTAssertEqual(parsed.url.absoluteString, "https://xn--bcher-kva.example", input)
+            XCTAssertEqual(parsed.host, "bücher.example", input)
+        }
+        XCTAssertEqual(origin("https://例え.テスト"), "https://xn--r8jz45g.xn--zckzah")
+        XCTAssertEqual(origin("https://xn--r8jz45g.xn--zckzah"), "https://xn--r8jz45g.xn--zckzah")
+        XCTAssertEqual(origin("https://my_host.example.com"), "https://my_host.example.com", "underscore is allowed")
+    }
+
+    /// The saved ASCII form validates again at launch with the same display host.
+    func testInternationalizedOriginRoundTrips() throws {
+        let first = try ServerAddress.parse("https://l·l.cat:8443").get()
+        XCTAssertEqual(first.url.absoluteString, "https://xn--ll-0ea.cat:8443")
+        XCTAssertEqual(try ServerAddress.parse(first.url.absoluteString).get(), first)
+    }
+
+    /// UTS #46 refuses these, in Unicode or `xn--` form.
+    func testInvalidInternationalizedNamesAreRejected() {
+        for input in [
+            "https://a\u{200D}b.example",       // zero-width joiner outside its context (CONTEXTJ)
+            "https://xn--a.example",            // decodes to a control character
+            "https://xn--.example",             // empty
+            "https://xn--abc-.example",         // decodes to all-ASCII (UTS #46 15.1)
+            "https://XN--ABC-.example",
+            "https://chat.xn--abc-.example",
+            "https://xn--ab.com",               // not valid Punycode
+            "https://chat.xn--99999999999999999999.example", // overflows
+            "https://xn--bcher-kv_.example",    // not a Punycode digit
+        ] {
+            XCTAssertEqual(error(input), .malformed, input)
+        }
     }
 
     /// IDNA maps fullwidth digits and dots, so these are IPv4-like hosts
@@ -185,16 +209,37 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertNotNil(error("https://chat.example\u{3002}123"), "ideographic full stop")
         XCTAssertNotNil(error("https://\u{FF19}\u{FF19}\u{FF19}.1.1.1"), "fullwidth 999.1.1.1")
         XCTAssertNotNil(error("https://chat%EF%BC%8Fexample.com"), "fullwidth solidus maps to /")
+        XCTAssertNotNil(error("https://chat\u{3002}\u{3002}example.com"), "ideographic full stops make an empty label")
+        // IDNA drops ignorable characters. Where that would turn a name into
+        // IPv4 shorthand (`127.1`), the address is refused because it was
+        // not typed as a dotted quad.
         XCTAssertNotNil(error("https://127.%C2%AD1"), "soft hyphen, which IDNA drops")
+        XCTAssertNotNil(error("https://127.\u{00AD}1"), "raw soft hyphen")
         XCTAssertNotNil(error("https://127.\u{200B}1"), "zero-width space")
         XCTAssertNotNil(error("https://127.1\u{FE0F}"), "variation selector")
-        XCTAssertNotNil(error("https://chat%C2%AD.example.com"), "encoded format characters anywhere")
-        XCTAssertNotNil(error("https://127.\u{00AD}1"), "raw soft hyphen: Foundation drops it, leaving 127.1")
-        // Typed raw, Foundation's own IDNA drops the soft hyphen, so the saved
-        // origin is the clean name Safari would also use.
+        // In a name, the dropped character is gone from what is saved and
+        // opened, as it would be in Safari.
         XCTAssertEqual(origin("https://chat\u{00AD}.example.com"), "https://chat.example.com")
-        XCTAssertNoThrow(try ServerAddress.parse("https://\u{FF11}\u{FF10}.0.0.1").get(),
-                         "fullwidth 10.0.0.1 is a valid IPv4 address once mapped")
+        XCTAssertEqual(origin("https://chat%C2%AD.example.com"), "https://chat.example.com")
+        XCTAssertEqual(origin("https://\u{FF11}\u{FF10}.0.0.1"), "https://10.0.0.1",
+                       "fullwidth 10.0.0.1 is a valid IPv4 address once mapped")
+    }
+
+    /// Controls inside the input are refused, not silently removed as a
+    /// WHATWG parser would.
+    func testControlCharactersInsideTheInputAreRejected() {
+        XCTAssertEqual(error("https://chat.exa\tmple.com"), .malformed)
+        XCTAssertEqual(error("https://chat.exa\nmple.com"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com\u{0}"), .malformed)
+    }
+
+    func testDefaultPortIsDropped() {
+        XCTAssertEqual(origin("https://chat.example.com:443"), "https://chat.example.com")
+    }
+
+    func testBackslashEndsTheAuthority() {
+        XCTAssertEqual(error("https://chat.example.com\\rooms"), .notAnOrigin)
+        XCTAssertEqual(error("https://evil.example\\@chat.example.com"), .notAnOrigin)
     }
 
     func testGarbageTextIsNotAccepted() {
