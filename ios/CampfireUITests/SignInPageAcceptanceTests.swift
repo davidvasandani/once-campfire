@@ -191,14 +191,14 @@ final class SignInPageAcceptanceTests: XCTestCase {
     }
 
     /// Whether XCUITest can read any content in the web view at all: text,
-    /// links or form controls with a label, value or placeholder. If it can,
+    /// links or form controls with a non-empty label, placeholder or value. If it can,
     /// a missing sign-in page is a failure, not something left to a person.
     static func readableWebContent(in app: XCUIApplication) -> Bool {
         let types: [XCUIElement.ElementType] = [.staticText, .link, .button, .textField, .secureTextField,
                                                 .textView, .image, .checkBox, .switch]
         // Not `.other`: Safari labels its scroll bars ("Vertical scroll bar")
         // as other elements, even on a blank page.
-        let hasContent = NSPredicate(format: "label != '' OR placeholderValue != nil AND placeholderValue != ''")
+        let hasContent = NSPredicate(format: "label != '' OR (placeholderValue != nil AND placeholderValue != '') OR (value != nil AND value != '')")
         return app.webViews.descendants(matching: .any)
             .matching(NSPredicate(format: "elementType IN %@", types.map(\.rawValue)))
             .matching(hasContent).firstMatch.exists
