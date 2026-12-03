@@ -95,6 +95,23 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://chat.example.com:-1"), .malformed)
     }
 
+    /// A bare `:` parses as "no port" in `URLComponents`; rebuilding the URL
+    /// would silently drop it and open port 443.
+    func testEmptyOrNonNumericExplicitPortsAreRejected() {
+        XCTAssertEqual(error("https://chat.example.com:"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com:/"), .malformed)
+        XCTAssertEqual(error("chat.example.com:"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com:+443"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com:44a"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com:\u{0663}"), .malformed)
+    }
+
+    func testIPv6HostWithoutPortIsNotAnExplicitPort() {
+        XCTAssertEqual(origin("https://[::1]"), "https://[::1]")
+        XCTAssertEqual(origin("https://[::1]:8443"), "https://[::1]:8443")
+        XCTAssertEqual(error("https://[::1]:"), .malformed)
+    }
+
     func testGarbageTextIsNotAccepted() {
         if case .success = ServerAddress.parse("not a url at all") {
             XCTFail("garbage text must not parse as an origin")

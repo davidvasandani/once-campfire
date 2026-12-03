@@ -76,10 +76,15 @@ enum ServerAddress {
             return .failure(.notAnOrigin)
         }
 
-        // `URLComponents` accepts any digit string as a port, so an address
-        // such as `:65536` or `:0` would otherwise be saved and opened.
-        if let port = components.port, !validPorts.contains(port) {
-            return .failure(.malformed)
+        // `URLComponents` accepts any digit string as a port and treats a
+        // bare `:` as no port, so `:65536`, `:0` or `host:` would otherwise
+        // be saved and opened. An explicit port must be 1-65535 digits.
+        if let portText = explicitPort(in: authority(of: candidate)) {
+            guard !portText.isEmpty, portText.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let port = Int(portText), validPorts.contains(port),
+                  components.port == port else {
+                return .failure(.malformed)
+            }
         }
 
         let host = rawHost.lowercased()
@@ -89,6 +94,14 @@ enum ServerAddress {
         normalized.port = components.port
         guard let url = normalized.url else { return .failure(.malformed) }
         return .success(ServerOrigin(url: url, host: host))
+    }
+
+    /// The text after the port colon, or nil when the authority has no
+    /// explicit port. A bracketed IPv6 host's own colons are skipped.
+    private static func explicitPort(in authority: Substring) -> Substring? {
+        let hostEnd = authority.lastIndex(of: "]") ?? authority.startIndex
+        guard let colon = authority[hostEnd...].lastIndex(of: ":") else { return nil }
+        return authority[authority.index(after: colon)...]
     }
 
     /// The text between `://` and the first `/`, `?` or `#`.

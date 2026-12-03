@@ -8,10 +8,11 @@ import XCTest
 /// the test is skipped, and a skip means NOT RUN, never passed.
 ///
 /// Outcomes:
-/// - pass: sign-in text was read from the web view within 10 s of Connect;
-/// - fail: Safari or the sign-in text appeared only after the deadline;
-/// - skip (PENDING MANUAL VERIFICATION): XCUITest could not read the web
-///   content by the deadline. The screenshot is kept, but a skip is not a pass.
+/// - pass: the controls of a supported sign-in page (`signInPage(in:)`) were
+///   read from the web view within 10 s of Connect;
+/// - fail: Safari or the sign-in page appeared only after the deadline;
+/// - skip (PENDING MANUAL VERIFICATION): XCUITest could not find a supported
+///   sign-in page by the deadline. The screenshot is kept, but a skip is not a pass.
 @MainActor
 final class SignInPageAcceptanceTests: XCTestCase {
     /// SC-003's limit, measured from the Connect tap.
@@ -84,22 +85,25 @@ final class SignInPageAcceptanceTests: XCTestCase {
                       "Safari view not presented within \(Int(Self.deadline)) s")
         XCTAssertFalse(app.textFields["prompt.address"].exists, "the prompt is gone while browsing")
 
-        // Try to read the remote web view's text. Only elements inside a web
-        // view count, so the Safari address bar (which shows the host) and the
-        // native screens cannot satisfy it.
-        let signInText = NSPredicate(format: "label CONTAINS[c] 'sign in' OR label CONTAINS[c] 'log in' OR label CONTAINS[c] 'login code'")
-        let webText = app.webViews.descendants(matching: .any).matching(signInText).firstMatch
-        let remaining = deadline.timeIntervalSinceNow
-        let sawWebText = remaining > 0 && webText.waitForExistence(timeout: remaining)
+        // Look for the controls of a supported sign-in page. Only elements
+        // inside a web view count, so the Safari address bar (which shows the
+        // host) and the native screens cannot satisfy it.
+        var page = Self.signInPage(in: app)
+        while page == nil && deadline.timeIntervalSinceNow > 0 {
+            Thread.sleep(forTimeInterval: 0.25)
+            page = Self.signInPage(in: app)
+        }
         let elapsed = Date().timeIntervalSince(start)
-        let seenAfterDeadline = !sawWebText && webText.exists
+        let sawWebText = page != nil
+        let seenAfterDeadline = !sawWebText && Self.signInPage(in: app) != nil
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "sign-in-page"
         shot.lifetime = .keepAlways
         add(shot)
 
-        let outcome = Self.outcome(sawWebText: sawWebText, seenAfterDeadline: seenAfterDeadline, elapsed: elapsed)
+        var outcome = Self.outcome(sawWebText: sawWebText, seenAfterDeadline: seenAfterDeadline, elapsed: elapsed)
+        if let page { outcome.text += " (\(page) sign-in page)" }
         let note = XCTAttachment(string: outcome.text)
         note.name = "acceptance-assertion"
         note.lifetime = .keepAlways
@@ -113,18 +117,41 @@ final class SignInPageAcceptanceTests: XCTestCase {
         }
     }
 
+    /// Which supported sign-in page the web view shows, by its form controls
+    /// rather than generic text:
+    /// - Cloudflare Access: a "Log in to …" heading with its "Send login code"
+    ///   button or "Sign in with:" identity-provider list;
+    /// - Campfire (`app/views/sessions/new.html.erb`): the email field, the
+    ///   password field and the "Go" submit button.
+    static func signInPage(in app: XCUIApplication) -> String? {
+        let web = app.webViews
+        let accessHeading = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Log in to '")).firstMatch
+        let accessCode = web.buttons["Send login code"]
+        let accessIdPs = web.staticTexts["Sign in with:"]
+        if accessHeading.exists && (accessCode.exists || accessIdPs.exists) {
+            return "Cloudflare Access"
+        }
+        let email = web.textFields.matching(NSPredicate(format: "placeholderValue == 'Enter your email address'")).firstMatch
+        let password = web.secureTextFields.matching(NSPredicate(format: "placeholderValue == 'Enter your password'")).firstMatch
+        let go = web.buttons["Go"]
+        if email.exists && password.exists && go.exists {
+            return "Campfire"
+        }
+        return nil
+    }
+
     enum Verdict: Equatable { case pass, fail, pending }
 
     /// Pure, so the deadline rule is checked without the network
     /// (`testOutcomeRules`).
     static func outcome(sawWebText: Bool, seenAfterDeadline: Bool, elapsed: TimeInterval) -> (verdict: Verdict, text: String) {
         if sawWebText && elapsed <= deadline {
-            return (.pass, String(format: "PASS web-text: sign-in text visible %.1f s after Connect", elapsed))
+            return (.pass, String(format: "PASS web-text: sign-in page controls visible %.1f s after Connect", elapsed))
         }
         if sawWebText || seenAfterDeadline {
-            return (.fail, String(format: "FAIL: sign-in text visible only after the %.0f s deadline (%.1f s)", deadline, elapsed))
+            return (.fail, String(format: "FAIL: sign-in page controls visible only after the %.0f s deadline (%.1f s)", deadline, elapsed))
         }
-        return (.pending, String(format: "PENDING MANUAL VERIFICATION: web text not readable by XCUITest within %.0f s (%.1f s); the screenshot is not timed evidence and this is not a pass", deadline, elapsed))
+        return (.pending, String(format: "PENDING MANUAL VERIFICATION: no supported sign-in page read by XCUITest within %.0f s (%.1f s); the screenshot is not timed evidence and this is not a pass", deadline, elapsed))
     }
 
     /// Offline check of the deadline rule; runs in every UI-test pass.

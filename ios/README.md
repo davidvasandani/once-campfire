@@ -91,10 +91,12 @@ xcodebuild ... -only-testing:CampfireUITests/SignInPageAcceptanceTests test-with
 
 Before connecting, the test clears the app's Safari website data through
 **Forget server** (using `campfire.invalid`, never contacted), so a simulator
-that once signed in still starts signed out. It passes only if sign-in text is
-read from the web view within 10 s of **Connect**, using one deadline for
-both the Safari view and the page. Text seen after the deadline fails the
-test. If XCUITest cannot read the page at all, the test is skipped with
+that once signed in still starts signed out. It passes only if the form controls of
+a supported sign-in page (Cloudflare Access's "Log in to …" page, or
+Campfire's email, password and **Go** form) are read from the web view within
+10 s of **Connect**, using one deadline for
+both the Safari view and the page. A sign-in page seen after the deadline
+fails the test. If XCUITest finds no supported sign-in page, the test is skipped with
 `PENDING MANUAL VERIFICATION`: the screenshot is kept for review, but that is
 not a pass.
 
