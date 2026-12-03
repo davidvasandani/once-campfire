@@ -33,7 +33,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
     /// Same workaround as `ServerScreenFlowTests`: a coordinate tap reaches
     /// the remote Safari Done button where `XCUIElement.tap()` does not.
     private func tapSafariDone(_ app: XCUIApplication) {
-        let done = app.buttons["Done"]
+        let done = UITestSafari.doneButton(app)
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Safari view not presented")
         let frame = done.frame
         app.coordinate(withNormalizedOffset: .zero)
@@ -50,7 +50,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-campfire.serverOrigin", unresolvable]
         app.launch()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "saved address opens Safari")
+        XCTAssertTrue(UITestSafari.doneButton(app).waitForExistence(timeout: 10), "saved address opens Safari")
         UITestSafari.waitForLoadToFinish(app)
         tapSafariDone(app)
         XCTAssertTrue(app.buttons["home.forget"].waitForExistence(timeout: 5), "Done returns to the server screen")
@@ -89,7 +89,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         func remaining() -> TimeInterval { Self.deadline - (ProcessInfo.processInfo.systemUptime - start) }
         connect.tap()
 
-        let safariShown = app.buttons["Done"].waitForExistence(timeout: max(0, remaining()))
+        let safariShown = UITestSafari.doneButton(app).waitForExistence(timeout: max(0, remaining()))
         XCTAssertTrue(safariShown && remaining() >= 0,
                       "Safari view not presented within \(Int(Self.deadline)) s of Connect")
         XCTAssertFalse(app.textFields["prompt.address"].exists, "the prompt is gone while browsing")

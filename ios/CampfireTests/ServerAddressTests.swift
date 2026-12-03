@@ -117,6 +117,7 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(origin("10.0.0.1:8443"), "https://10.0.0.1:8443")
         XCTAssertEqual(origin("https://[fe80::1]"), "https://[fe80::1]")
         XCTAssertEqual(origin("https://chat.123abc"), "https://chat.123abc", "not an IP: last label is not numeric")
+        XCTAssertEqual(origin("https://chat.0xlab"), "https://chat.0xlab", "not an IP: 0x then non-hex")
     }
 
     /// `URLComponents` accepts these as hosts; Safari refuses them.
@@ -127,6 +128,8 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://1.2.3.4.5"), .malformed)
         XCTAssertEqual(error("https://chat.example.123"), .malformed)
         XCTAssertEqual(error("https://0x7f.1"), .malformed)
+        XCTAssertEqual(error("https://chat.0x1f"), .malformed)
+        XCTAssertEqual(error("https://0x7f000001"), .malformed)
         XCTAssertEqual(error("https://[::zz]"), .malformed)
     }
 

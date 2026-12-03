@@ -104,8 +104,9 @@ enum ServerAddress {
     /// Rejects malformed IP literals, which `URLComponents` accepts as
     /// ordinary hosts but Safari refuses (as the WHATWG URL parser does).
     /// - A bracketed or colon-containing host must be a valid IPv6 address.
-    /// - A host whose last label is numeric (or `0x…`) is an IPv4 literal and
-    ///   must be a dotted quad of 0-255; shorthand such as `127.1` is refused.
+    /// - A host whose last label is numeric (or `0x` + hex digits) is an IPv4 literal and
+    ///   must be a dotted quad of 0-255; shorthand such as `127.1` or `0x7f.1`
+    ///   is refused.
     /// Other hosts are names and are left to DNS.
     static func hostIsUsable(_ rawHost: String) -> Bool {
         var host = rawHost
@@ -118,8 +119,11 @@ enum ServerAddress {
         }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         let last = labels.last == "" && labels.count > 1 ? labels[labels.count - 2] : (labels.last ?? "")
+        // An IPv4 part is decimal digits, or `0x` and hex digits (possibly
+        // none), as in the WHATWG parser; `0xlab` is an ordinary name.
+        let lower = last.lowercased()
         let numeric = !last.isEmpty && (last.allSatisfy { $0.isASCII && $0.isNumber }
-            || last.lowercased().hasPrefix("0x"))
+            || (lower.hasPrefix("0x") && lower.dropFirst(2).allSatisfy { $0.isASCII && $0.isHexDigit }))
         guard numeric else { return true }
         var address = in_addr()
         return inet_pton(AF_INET, host, &address) == 1

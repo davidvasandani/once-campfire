@@ -17,7 +17,7 @@ final class ServerScreenFlowTests: XCTestCase {
     /// its Done button does not reach it (iOS 18.6 Simulator), but a tap at
     /// the button's coordinates does.
     private func tapSafariDone(_ app: XCUIApplication) {
-        let done = app.buttons["Done"]
+        let done = UITestSafari.doneButton(app)
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Safari view not presented")
         let frame = done.frame
         app.coordinate(withNormalizedOffset: .zero)
@@ -39,7 +39,7 @@ final class ServerScreenFlowTests: XCTestCase {
             connect, in: app.scrollViews.containing(.textField, identifier: "prompt.address").firstMatch)
         connect.tap()
 
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "Safari view not presented")
+        XCTAssertTrue(UITestSafari.doneButton(app).waitForExistence(timeout: 10), "Safari view not presented")
         UITestSafari.waitForLoadToFinish(app)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "safari-error-page"
@@ -63,7 +63,7 @@ final class ServerScreenFlowTests: XCTestCase {
         add(shot)
 
         app.buttons["home.retry"].tap()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "Retry presents a new Safari view")
+        XCTAssertTrue(UITestSafari.doneButton(app).waitForExistence(timeout: 10), "Retry presents a new Safari view")
         UITestSafari.waitForLoadToFinish(app)
         tapSafariDone(app)
         XCTAssertTrue(app.buttons["home.retry"].waitForExistence(timeout: 5), "the retried load failed again")
@@ -103,7 +103,7 @@ final class ServerScreenFlowTests: XCTestCase {
         // Relaunch without the argument override: the saved origin is used.
         let relaunched = XCUIApplication()
         relaunched.launch()
-        XCTAssertTrue(relaunched.buttons["Done"].waitForExistence(timeout: 10), "saved server opens straight into Safari")
+        XCTAssertTrue(UITestSafari.doneButton(relaunched).waitForExistence(timeout: 10), "saved server opens straight into Safari")
         XCTAssertFalse(relaunched.textFields["prompt.address"].exists)
     }
 

@@ -149,6 +149,14 @@ enum UITestScrolling {
 
 @MainActor
 enum UITestSafari {
+    /// Safari's Done (dismiss) button, found without its localized label:
+    /// the only button in Safari's `TopBrowserBar` that has no identifier
+    /// (the others are `URL`, `PageFormatMenuButton` and `ReloadButton`).
+    static func doneButton(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["TopBrowserBar"]
+            .buttons.matching(NSPredicate(format: "identifier == ''")).firstMatch
+    }
+
     /// Waits until the Safari view reports its page loaded, then a moment
     /// more, so the app has had the initial-load report before Done.
     /// Safari's view service marks its browser view with the identifier
