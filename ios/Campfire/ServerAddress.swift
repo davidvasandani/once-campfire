@@ -1,0 +1,92 @@
+import Foundation
+
+/// A validated `https://<host>[:<port>]` origin. Only `ServerAddress.parse`
+/// creates one, so holding a `ServerOrigin` proves the value passed validation.
+struct ServerOrigin: Equatable, Sendable {
+    let url: URL
+    let host: String
+
+    fileprivate init(url: URL, host: String) {
+        self.url = url
+        self.host = host
+    }
+}
+
+/// Why an address was rejected. Messages are fixed strings and never echo the
+/// input, which could contain a password (principle 13).
+enum AddressError: Error, Equatable, Hashable, CaseIterable, Sendable {
+    case empty
+    case tooLong
+    case malformed
+    case notHTTPS
+    case credentialsNotAllowed
+    case missingHost
+    case notAnOrigin
+    /// Produced only at launch, when the saved value no longer validates.
+    case storedAddressInvalid
+
+    var message: String {
+        switch self {
+        case .empty: "Enter your Campfire server address."
+        case .tooLong: "That address is too long."
+        case .malformed: "That doesn't look like a web address."
+        case .notHTTPS: "Use an https:// address."
+        case .credentialsNotAllowed: "Remove the username or password from the address. Sign in on the server's page instead."
+        case .missingHost: "The address needs a server name, like chat.example.com."
+        case .notAnOrigin: "Enter just the server address, without a path."
+        case .storedAddressInvalid: "The saved server address is no longer valid. Enter it again."
+        }
+    }
+}
+
+enum ServerAddress {
+    /// Maximum trimmed input length in UTF-8 bytes. Longer input is rejected,
+    /// never truncated (principle 12).
+    static let maxBytes = 2048
+
+    /// Pure validation, applied in the order given in
+    /// `contracts/server-address.md`. Runs before any network request.
+    static func parse(_ input: String) -> Result<ServerOrigin, AddressError> {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return .failure(.empty) }
+        if trimmed.utf8.count > maxBytes { return .failure(.tooLong) }
+
+        let candidate = trimmed.contains("://") ? trimmed : "https://" + trimmed
+
+        guard let components = URLComponents(string: candidate) else {
+            return .failure(.malformed)
+        }
+        guard components.scheme?.lowercased() == "https" else {
+            return .failure(.notHTTPS)
+        }
+        if components.user != nil || components.password != nil
+            || authority(of: candidate).contains("@") {
+            return .failure(.credentialsNotAllowed)
+        }
+        guard let rawHost = components.host, !rawHost.isEmpty,
+              rawHost.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
+            return .failure(.missingHost)
+        }
+        let path = components.percentEncodedPath
+        if !(path.isEmpty || path == "/") || components.percentEncodedQuery != nil
+            || components.percentEncodedFragment != nil {
+            return .failure(.notAnOrigin)
+        }
+
+        let host = rawHost.lowercased()
+        var normalized = URLComponents()
+        normalized.scheme = "https"
+        normalized.host = host
+        normalized.port = components.port
+        guard let url = normalized.url else { return .failure(.malformed) }
+        return .success(ServerOrigin(url: url, host: host))
+    }
+
+    /// The text between `://` and the first `/`, `?` or `#`.
+    private static func authority(of candidate: String) -> Substring {
+        guard let start = candidate.range(of: "://")?.upperBound else { return "" }
+        let rest = candidate[start...]
+        let end = rest.firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" }) ?? rest.endIndex
+        return rest[..<end]
+    }
+}

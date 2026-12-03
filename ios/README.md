@@ -1,0 +1,92 @@
+# Campfire for iOS
+
+A small iPhone app that opens one Campfire server's existing web chat in
+`SFSafariViewController`. You enter your server's HTTPS address, for example
+`https://chat.example.com`. The app saves that address and shows the server's
+own pages, including Cloudflare Access or any other sign-in the server uses.
+Campfire features are not rebuilt in native code, and the server needs no
+changes.
+
+## What the app does
+
+- **Address prompt**: accepts only `https://` origins. It rejects `http://`,
+  usernames or passwords in the address, paths, queries and fragments, and
+  input over 2048 bytes. Error messages are fixed text and never repeat what
+  you typed.
+- **Browsing**: a full-screen Safari view at the saved origin. Safari handles
+  navigation, sign-in redirects, certificate and offline error pages, file
+  pickers, downloads and cookies. The app never sees your credentials or
+  cookies.
+- **Server screen** (after **Done**): **Open**, or **Retry** with
+  "Couldn't load <host>" if the first load failed; **Change server**; and
+  **Forget server**.
+- **Forget server**: calls
+  `SFSafariViewController.DataStore.default.clearWebsiteData` (iOS 16+), then
+  removes the saved address. The SDK clears all cookies, local storage and
+  cache that *this app's* Safari views have collected, for every site, and
+  reports no errors. It does not touch the Safari app, so a page you opened
+  with "Open in Safari" stays signed in there.
+
+The only thing the app stores itself is the server origin, in `UserDefaults`
+under `campfire.serverOrigin`.
+
+## Limits
+
+- **No push notifications.** Web Push on iOS works only for Home Screen web
+  apps, and a Safari view is not one. The app has no notification entitlement
+  or background mode and makes no notification claim.
+- **Simulator builds only.** There is no signing team, device build, TestFlight
+  or App Store setup.
+- **No `WKWebView`.** Identity providers often refuse embedded web views, and a
+  web view would have a separate cookie store from the sign-in.
+- **No link filtering.** Links to other sites open in the same Safari view. Use
+  its back button or "Open in Safari".
+- **iPhone only.** iOS 18.0 or later.
+- Camera capture for attachments needs a physical device. The camera and
+  microphone purpose strings exist for Safari's "Take Photo or Video" choice.
+
+## Layout
+
+```text
+Campfire/            app sources (SwiftUI, SafariServices)
+CampfireTests/       offline unit tests, hosted by the app
+CampfireUITests/     launch and server-screen UI tests; opt-in network acceptance test
+Campfire.xcodeproj/  committed project and shared scheme "Campfire"
+```
+
+The project has no Swift packages or third-party code. It was generated once
+with XcodeGen, and only the `.xcodeproj` is committed. Edit it in Xcode.
+
+## Build and test
+
+Requires Xcode 26 with an iOS 18 or newer Simulator runtime. The verified
+commands, device and results are in the homelab feature directory
+`specs/vk/9082-build-once-campf/` (`quickstart.md` and `build-record.md`).
+In short:
+
+```sh
+DEV=<simulator UDID>
+xcodebuild -project Campfire.xcodeproj -scheme Campfire \
+  -destination "id=$DEV" -derivedDataPath DerivedData build-for-testing
+xcodebuild -project Campfire.xcodeproj -scheme Campfire \
+  -destination "id=$DEV" -derivedDataPath DerivedData \
+  -only-testing:CampfireTests test-without-building
+xcodebuild -project Campfire.xcodeproj -scheme Campfire \
+  -destination "id=$DEV" -derivedDataPath DerivedData \
+  -only-testing:CampfireUITests/LaunchTests \
+  -only-testing:CampfireUITests/ServerScreenFlowTests test-without-building
+```
+
+The unit, launch and server-screen tests need no network.
+`ServerScreenFlowTests` connects to `https://localhost:1`, which the build
+host refuses.
+
+The network acceptance test is opt-in. Without the variable it is skipped, and
+a skip means it did not run:
+
+```sh
+TEST_RUNNER_CAMPFIRE_ACCEPTANCE_URL=https://chat.example.com \
+xcodebuild ... -only-testing:CampfireUITests/SignInPageAcceptanceTests test-without-building
+```
+
+This directory is not used by the Rails app, its Docker image or its CI.

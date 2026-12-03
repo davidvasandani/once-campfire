@@ -1,0 +1,99 @@
+import Foundation
+import Observation
+
+/// The app's whole native state machine (`data-model.md`). Every state either
+/// has no origin or has one that passed `ServerAddress.parse`, and no state
+/// carries raw input, URL query strings or page content.
+@MainActor
+@Observable
+final class AppModel {
+    enum State: Equatable {
+        /// Address entry, with an optional fixed error.
+        case addressPrompt(AddressError?)
+        /// The Safari view is presented at the origin.
+        case browsing(ServerOrigin)
+        /// The native server screen after the Safari view's Done.
+        case serverHome(ServerOrigin, loadFailed: Bool)
+    }
+
+    private(set) var state: State = .addressPrompt(nil)
+    /// True while Forget is clearing website data. The UI disables actions.
+    private(set) var isForgetting = false
+    /// Changes each time a new Safari view should be presented.
+    private(set) var browsingSession = UUID()
+
+    private let store: ServerStore
+    private let clearer: any WebsiteDataClearing
+    private var initialLoadFailed = false
+
+    init(store: ServerStore, clearer: any WebsiteDataClearing) {
+        self.store = store
+        self.clearer = clearer
+    }
+
+    func launch() {
+        if let origin = store.load() {
+            startBrowsing(origin)
+        } else if store.hasSavedValue {
+            state = .addressPrompt(.storedAddressInvalid)
+        } else {
+            state = .addressPrompt(nil)
+        }
+    }
+
+    func connect(_ text: String) {
+        guard case .addressPrompt = state else { return }
+        switch ServerAddress.parse(text) {
+        case .success(let origin):
+            store.save(origin)
+            startBrowsing(origin)
+        case .failure(let error):
+            state = .addressPrompt(error)
+        }
+    }
+
+    /// From the Safari view delegate. Reported only for the initial URL.
+    func initialLoad(success: Bool) {
+        guard case .browsing = state else { return }
+        initialLoadFailed = !success
+    }
+
+    /// The Safari view's Done, or any other dismissal of the cover.
+    func safariDone() {
+        guard case .browsing(let origin) = state else { return }
+        state = .serverHome(origin, loadFailed: initialLoadFailed)
+    }
+
+    func open() {
+        guard case .serverHome(let origin, _) = state, !isForgetting else { return }
+        startBrowsing(origin)
+    }
+
+    func retry() {
+        open()
+    }
+
+    /// Back to the prompt. The saved origin stays until the next valid
+    /// connect, and website data is not cleared (Forget is the reset).
+    func changeServer() {
+        guard case .serverHome = state, !isForgetting else { return }
+        state = .addressPrompt(nil)
+    }
+
+    /// Clear website data first, then the saved origin. If the app dies in
+    /// between, the origin is still saved and Forget can be repeated.
+    func forget() async {
+        guard case .serverHome = state, !isForgetting else { return }
+        isForgetting = true
+        await clearer.clearWebsiteData()
+        store.clear()
+        isForgetting = false
+        state = .addressPrompt(nil)
+    }
+
+    private func startBrowsing(_ origin: ServerOrigin) {
+        initialLoadFailed = false
+        browsingSession = UUID()
+        state = .browsing(origin)
+    }
+}
