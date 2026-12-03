@@ -115,9 +115,9 @@ enum ServerAddress {
             // addresses; an address must be typed as a plain dotted quad.
             // Compatibility forms (fullwidth digits) and one trailing dot
             // are allowed, as for names.
-            var typed = typedForm(of: hostText)
-            if typed.hasSuffix(".") { typed.removeLast() }
-            guard typed == address.serialized else { return .failure(.malformed) }
+            var typed = typedForm(of: hostText).unicodeScalars[...]
+            if typed.last == "." { typed.removeLast() }
+            guard String(String.UnicodeScalarView(typed)) == address.serialized else { return .failure(.malformed) }
             displayHost = address.serialized
         case .ipv6Address(let address):
             displayHost = "[\(address.serialized)]"
@@ -130,16 +130,11 @@ enum ServerAddress {
             // UTS #46 keeps a valid A-label unchanged, so a typed `xn--`
             // label must come back as typed. WebURL 0.4.2 predates the
             // UTS #46 15.1 rule that refuses an A-label decoding to ASCII
-            // (`xn--abc-` would otherwise be saved as `abc`). Characters
-            // UTS #46 ignores (soft hyphen, zero-width space, variation
-            // selectors; all Default_Ignorable code points) are removed
-            // first, so they cannot hide the prefix.
-            let typed = typedForm(of: hostText)
-            let typedLabels = (typed.hasSuffix(".") ? typed.dropLast() : typed[...])
-                .split(separator: ".", omittingEmptySubsequences: false)
-                .map { label in
-                    String(String.UnicodeScalarView(label.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
-                }
+            // (`xn--abc-` would otherwise be saved as `abc`).
+            var typed = typedForm(of: hostText).unicodeScalars[...]
+            if typed.last == "." { typed.removeLast() }
+            let typedLabels = typed.split(separator: ".", omittingEmptySubsequences: false)
+                .map { String(String.UnicodeScalarView($0)) }
             for (index, label) in typedLabels.enumerated() where label.hasPrefix("xn--") {
                 guard index < labels.count, labels[index] == label else { return .failure(.malformed) }
             }
@@ -159,13 +154,19 @@ enum ServerAddress {
 
     /// The typed host as IDNA first sees it: percent-decoded, compatibility
     /// mapped (fullwidth `１` is `1`), lowercased, ideographic full stops as
-    /// dots. Used only to compare with WebURL's result, never to accept.
+    /// dots, and without the characters UTS #46 ignores (soft hyphen,
+    /// zero-width space, variation selectors: all Default_Ignorable code
+    /// points), so none can hide an `xn--` prefix. Callers split it by
+    /// Unicode scalar, because a `Character` can join a dot to a following
+    /// mark or selector. Used only to compare with WebURL's result, never to
+    /// accept.
     private static func typedForm(of hostText: String) -> String {
-        (hostText.removingPercentEncoding ?? hostText)
+        let mapped = (hostText.removingPercentEncoding ?? hostText)
             .precomposedStringWithCompatibilityMapping
             .lowercased()
             .replacingOccurrences(of: "\u{3002}", with: ".")
             .replacingOccurrences(of: "\u{FF61}", with: ".")
+        return String(String.UnicodeScalarView(mapped.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
     }
 
     /// The host and, if the authority has an explicit `:<port>`, the bytes

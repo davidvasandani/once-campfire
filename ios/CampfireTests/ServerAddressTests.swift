@@ -172,6 +172,8 @@ final class ServerAddressTests: XCTestCase {
             XCTAssertEqual(parsed.url.absoluteString, "https://xn--bcher-kva.example", input)
             XCTAssertEqual(parsed.host, "bücher.example", input)
         }
+        XCTAssertEqual(origin("https://xn--bcher-kva.\u{FE0F}example"), "https://xn--bcher-kva.example",
+                       "a selector after the dot does not merge the labels")
         XCTAssertEqual(origin("https://xñn--foo.example"), "https://xn--xn--foo-4za.example",
                        "a Unicode label is not an A-label because its ASCII letters spell xn--")
         XCTAssertEqual(origin("https://\u{00AD}xn--bcher-kva.example"), "https://xn--bcher-kva.example",
@@ -203,6 +205,8 @@ final class ServerAddressTests: XCTestCase {
             "https://chat.\u{FEFF}xn--abc-.example",
             "https://\u{034F}xn--abc-\u{FE0F}.example",
             "https://%C2%ADxn--abc-.example",
+            "https://chat.\u{FE0F}xn--abc-.example",  // a selector joined to the dot in one Character
+            "https://chat.\u{0301}xn--abc-.example",  // a combining mark after the dot
             "https://\u{FF58}\u{FF4E}\u{FF0D}\u{FF0D}abc-.example", // fullwidth xn--
             "https://xn--ab.com",               // not valid Punycode
             "https://chat.xn--99999999999999999999.example", // overflows
