@@ -134,9 +134,10 @@ enum ServerAddress {
             .replacingOccurrences(of: "\u{3002}", with: ".")
             .replacingOccurrences(of: "\u{FF61}", with: ".")
         // `URLComponents.host` is percent-decoded, so `chat%2Fexample.com`
-        // arrives with a `/`. Refuse the WHATWG forbidden domain code points
-        // (controls, space, delimiters, `%`, DEL) rather than re-escape them.
-        if host.unicodeScalars.contains(where: { forbiddenInDomain.contains($0) }) { return false }
+        // arrives with a `/`, and IDNA silently drops format characters such
+        // as the soft hyphen, so `127.%C2%AD1` would become `127.1`. Rather
+        // than model every IDNA rule, allow only what a name is made of.
+        if !host.unicodeScalars.allSatisfy(isAllowedInName) { return false }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         let last = labels.last == "" && labels.count > 1 ? labels[labels.count - 2] : (labels.last ?? "")
         // An IPv4 part is decimal digits, or `0x` and hex digits (possibly
@@ -149,12 +150,26 @@ enum ServerAddress {
         return inet_pton(AF_INET, host, &address) == 1
     }
 
-    /// WHATWG "forbidden domain code points".
-    private static let forbiddenInDomain: CharacterSet = {
-        var set = CharacterSet(charactersIn: "\u{0}"..."\u{1F}")
-        set.insert(charactersIn: " #%/:<>?@[\\]^|\u{7F}")
-        return set
-    }()
+    /// ASCII letters, digits, `-`, `_` and `.`, and non-ASCII letters, marks
+    /// and numbers (internationalized names). Everything else, including
+    /// controls, spaces, URL delimiters, `%` and format or ignorable
+    /// characters such as U+00AD or U+200B, is refused.
+    private static func isAllowedInName(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.isASCII {
+            return asciiNameCharacters.contains(scalar)
+        }
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+             .nonspacingMark, .spacingMark, .enclosingMark,
+             .decimalNumber, .letterNumber, .otherNumber:
+            return !scalar.properties.isDefaultIgnorableCodePoint
+        default:
+            return false
+        }
+    }
+
+    private static let asciiNameCharacters = CharacterSet(
+        charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
 
     /// The text after the port colon, or nil when the authority has no
     /// explicit port. A bracketed IPv6 host's own colons are skipped.

@@ -147,7 +147,9 @@ final class ServerAddressTests: XCTestCase {
             XCTAssertNotNil(error(input), input)
         }
         XCTAssertNoThrow(try ServerAddress.parse("https://bücher.example").get(),
-                         "a non-ASCII name is not a forbidden code point")
+                         "a non-ASCII name is allowed")
+        XCTAssertNoThrow(try ServerAddress.parse("https://例え.テスト").get(), "a non-Latin name is allowed")
+        XCTAssertNoThrow(try ServerAddress.parse("https://my_host.example.com").get(), "underscore is allowed")
     }
 
     /// IDNA maps fullwidth digits and dots, so these are IPv4-like hosts
@@ -158,6 +160,14 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertNotNil(error("https://chat.example\u{3002}123"), "ideographic full stop")
         XCTAssertNotNil(error("https://\u{FF19}\u{FF19}\u{FF19}.1.1.1"), "fullwidth 999.1.1.1")
         XCTAssertNotNil(error("https://chat%EF%BC%8Fexample.com"), "fullwidth solidus maps to /")
+        XCTAssertNotNil(error("https://127.%C2%AD1"), "soft hyphen, which IDNA drops")
+        XCTAssertNotNil(error("https://127.\u{200B}1"), "zero-width space")
+        XCTAssertNotNil(error("https://127.1\u{FE0F}"), "variation selector")
+        XCTAssertNotNil(error("https://chat%C2%AD.example.com"), "encoded format characters anywhere")
+        XCTAssertNotNil(error("https://127.\u{00AD}1"), "raw soft hyphen: Foundation drops it, leaving 127.1")
+        // Typed raw, Foundation's own IDNA drops the soft hyphen, so the saved
+        // origin is the clean name Safari would also use.
+        XCTAssertEqual(origin("https://chat\u{00AD}.example.com"), "https://chat.example.com")
         XCTAssertNoThrow(try ServerAddress.parse("https://\u{FF11}\u{FF10}.0.0.1").get(),
                          "fullwidth 10.0.0.1 is a valid IPv4 address once mapped")
     }
