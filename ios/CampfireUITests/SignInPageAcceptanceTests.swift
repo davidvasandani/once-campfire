@@ -12,11 +12,13 @@ import XCTest
 ///   read from the web view within 10 s of Connect;
 /// - fail: Safari or the sign-in page appeared only after the deadline, or
 ///   Safari showed its own load error page (`safariErrorPage(in:)`) instead;
-/// - skip (PENDING MANUAL VERIFICATION): XCUITest could tell neither a
-///   supported sign-in page nor a Safari error page by the deadline.
+///   It also fails if XCUITest could read the web content but it was not a
+///   supported sign-in page (for example an HTTP 502 page);
+/// - skip (PENDING MANUAL VERIFICATION): XCUITest could read no web content
+///   at all by the deadline.
 ///
 /// The page recognisers read English text, so run it on an English
-/// simulator. On another language it can only skip as pending, never pass. The screenshot is kept, but a skip is not a pass.
+/// simulator. On another language it fails or skips; it never passes. The screenshot is kept, but a skip is not a pass.
 @MainActor
 final class SignInPageAcceptanceTests: XCTestCase {
     /// SC-003's limit, measured from the Connect tap.
@@ -113,6 +115,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         if !sawWebText && !seenAfterDeadline && !loadError {
             loadError = Self.safariErrorPage(in: app)
         }
+        let readable = Self.readableWebContent(in: app)
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "sign-in-page"
@@ -120,7 +123,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         add(shot)
 
         var outcome = Self.outcome(sawWebText: sawWebText, seenAfterDeadline: seenAfterDeadline,
-                                   sawLoadError: loadError, elapsed: elapsed)
+                                   sawLoadError: loadError, sawReadableContent: readable, elapsed: elapsed)
         if let page { outcome.text += " (\(page) sign-in page)" }
         let note = XCTAttachment(string: outcome.text)
         note.name = "acceptance-assertion"
@@ -170,11 +173,18 @@ final class SignInPageAcceptanceTests: XCTestCase {
         return app.webViews.descendants(matching: .any).matching(error).firstMatch.exists
     }
 
+    /// Whether XCUITest can read any text in the web view at all. If it can,
+    /// a missing sign-in page is a failure, not something left to a person.
+    static func readableWebContent(in app: XCUIApplication) -> Bool {
+        app.webViews.staticTexts.matching(NSPredicate(format: "label != ''")).firstMatch.exists
+    }
+
     enum Verdict: Equatable { case pass, fail, pending }
 
     /// Pure, so the deadline rule is checked without the network
     /// (`testOutcomeRules`).
     static func outcome(sawWebText: Bool, seenAfterDeadline: Bool, sawLoadError: Bool = false,
+                        sawReadableContent: Bool = false,
                         elapsed: TimeInterval) -> (verdict: Verdict, text: String) {
         if sawWebText && elapsed <= deadline {
             return (.pass, String(format: "PASS web-text: sign-in page controls visible %.1f s after Connect", elapsed))
@@ -185,7 +195,10 @@ final class SignInPageAcceptanceTests: XCTestCase {
         if sawWebText || seenAfterDeadline {
             return (.fail, String(format: "FAIL: sign-in page controls visible only after the %.0f s deadline (%.1f s)", deadline, elapsed))
         }
-        return (.pending, String(format: "PENDING MANUAL VERIFICATION: no supported sign-in page read by XCUITest within %.0f s (%.1f s); the screenshot is not timed evidence and this is not a pass", deadline, elapsed))
+        if sawReadableContent {
+            return (.fail, String(format: "FAIL: the web page was readable but not a supported sign-in page within %.0f s (%.1f s)", deadline, elapsed))
+        }
+        return (.pending, String(format: "PENDING MANUAL VERIFICATION: no web content readable by XCUITest within %.0f s (%.1f s); the screenshot is not timed evidence and this is not a pass", deadline, elapsed))
     }
 
     /// Offline check of the deadline rule; runs in every UI-test pass.
@@ -197,5 +210,8 @@ final class SignInPageAcceptanceTests: XCTestCase {
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, elapsed: 10.1).verdict, .pending)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawLoadError: true, elapsed: 2).verdict, .fail)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawLoadError: true, elapsed: 10.1).verdict, .fail)
+        XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawReadableContent: true, elapsed: 10.1).verdict, .fail,
+                       "a readable wrong page (such as a 502) fails")
+        XCTAssertEqual(Self.outcome(sawWebText: true, seenAfterDeadline: false, sawReadableContent: true, elapsed: 3).verdict, .pass)
     }
 }

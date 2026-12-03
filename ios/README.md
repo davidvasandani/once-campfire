@@ -103,17 +103,17 @@ xcodebuild ... -only-testing:CampfireUITests/SignInPageAcceptanceTests test-with
 
 Before connecting, the test clears the app's Safari website data through
 **Forget server** (using `campfire.invalid`, never contacted), so a simulator
-that once signed in still starts signed out. It passes only if the form controls of
-a supported sign-in page (Cloudflare Access's "Log in to …" page, or
-Campfire's email, password and **Go** form) are read from the web view within
-10 s of **Connect**, using one deadline for
-both the Safari view and the page. A sign-in page seen after the deadline,
-or Safari's own load error page (DNS, connection or certificate), fails the
-test. The page recognisers read English text, so run it on an English
-simulator; elsewhere it can only skip as pending. If XCUITest can recognise
-neither, the test is skipped with
-`PENDING MANUAL VERIFICATION`: the screenshot is kept for review, but that is
-not a pass.
+that once signed in still starts signed out. It passes only if the form
+controls of a supported sign-in page (Cloudflare Access's "Log in to …" page,
+or Campfire's email, password and **Go** form) are read from the web view
+within 10 s of **Connect**, using one deadline for both the Safari view and
+the page. It fails if the sign-in page comes after the deadline, if Safari
+shows its own load error page (DNS, connection or certificate), or if the
+page is readable but is not a supported sign-in page (such as an HTTP 502).
+Only when XCUITest can read no web content at all is it skipped as
+`PENDING MANUAL VERIFICATION`; the screenshot is kept for review, but that is
+not a pass. The page recognisers read English text, so run it on an English
+simulator; on another language it fails or skips, and never passes.
 
 This directory is not used by the Rails app or its CI, and `.dockerignore`
 keeps it (including any local `DerivedData` or test results) out of the
