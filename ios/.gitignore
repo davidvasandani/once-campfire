@@ -1,0 +1,6 @@
+# Xcode per-user state and local build output
+xcuserdata/
+DerivedData/
+*.xcresult
+# The project is committed as Campfire.xcodeproj only; no XcodeGen spec.
+project.yml
