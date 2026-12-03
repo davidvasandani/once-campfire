@@ -94,6 +94,7 @@ final class AppModelTests: XCTestCase {
             ("https://user:pass@chat.teemay.org", .credentialsNotAllowed),
             ("https://chat.teemay.org/rooms/1", .notAnOrigin),
             ("https://", .missingHost),
+            ("https://chat.teemay.org:65536", .malformed),
             ("https://" + String(repeating: "a", count: 3000), .tooLong),
         ]
         for (input, expected) in cases {
@@ -110,6 +111,16 @@ final class AppModelTests: XCTestCase {
         model.changeServer()
         model.connect("http://evil.example")
         XCTAssertEqual(model.state, .addressPrompt(.notHTTPS))
+        XCTAssertEqual(defaults.string(forKey: ServerStore.key), "https://chat.teemay.org")
+    }
+
+    func testOutOfRangePortDoesNotReplaceAnExistingSavedOrigin() throws {
+        store.save(try origin("https://chat.teemay.org"))
+        let model = makeModel()
+        model.safariDone()
+        model.changeServer()
+        model.connect("https://chat.example.com:65536")
+        XCTAssertEqual(model.state, .addressPrompt(.malformed))
         XCTAssertEqual(defaults.string(forKey: ServerStore.key), "https://chat.teemay.org")
     }
 
@@ -209,6 +220,12 @@ final class AppModelTests: XCTestCase {
         let model = makeModel()
         XCTAssertEqual(model.state, .addressPrompt(.storedAddressInvalid))
         XCTAssertEqual(defaults.string(forKey: ServerStore.key), "http://chat.teemay.org", "launch writes nothing")
+    }
+
+    func testLaunchWithStoredOutOfRangePortPromptsAndNeverLoads() {
+        defaults.set("https://chat.teemay.org:70000", forKey: ServerStore.key)
+        let model = makeModel()
+        XCTAssertEqual(model.state, .addressPrompt(.storedAddressInvalid))
     }
 
     func testLaunchWithEmptyStoredStringIsNoServer() {

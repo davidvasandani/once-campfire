@@ -45,6 +45,12 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(origin("https://chat.example.com:8443"), "https://chat.example.com:8443")
     }
 
+    func testPortRangeBoundsAreAccepted() {
+        XCTAssertEqual(origin("https://chat.example.com:1"), "https://chat.example.com:1")
+        XCTAssertEqual(origin("https://chat.example.com:65535"), "https://chat.example.com:65535")
+        XCTAssertEqual(origin("chat.example.com:65535"), "https://chat.example.com:65535")
+    }
+
     func testHostPropertyIsLowercased() throws {
         let parsed = try ServerAddress.parse("https://Chat.Teemay.ORG").get()
         XCTAssertEqual(parsed.host, "chat.teemay.org")
@@ -79,6 +85,14 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://chat.teemay.org/rooms/1"), .notAnOrigin)
         XCTAssertEqual(error("https://chat.teemay.org/?x=1"), .notAnOrigin)
         XCTAssertEqual(error("https://chat.teemay.org/#a"), .notAnOrigin)
+    }
+
+    func testOutOfRangePortsAreRejected() {
+        XCTAssertEqual(error("https://chat.example.com:65536"), .malformed)
+        XCTAssertEqual(error("chat.example.com:65536"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com:0"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com:99999999"), .malformed)
+        XCTAssertEqual(error("https://chat.example.com:-1"), .malformed)
     }
 
     func testGarbageTextIsNotAccepted() {

@@ -44,6 +44,9 @@ enum ServerAddress {
     /// never truncated (principle 12).
     static let maxBytes = 2048
 
+    /// TCP ports an explicit `:<port>` may name.
+    static let validPorts = 1...65535
+
     /// Pure validation, applied in the order given in
     /// `contracts/server-address.md`. Runs before any network request.
     static func parse(_ input: String) -> Result<ServerOrigin, AddressError> {
@@ -71,6 +74,12 @@ enum ServerAddress {
         if !(path.isEmpty || path == "/") || components.percentEncodedQuery != nil
             || components.percentEncodedFragment != nil {
             return .failure(.notAnOrigin)
+        }
+
+        // `URLComponents` accepts any digit string as a port, so an address
+        // such as `:65536` or `:0` would otherwise be saved and opened.
+        if let port = components.port, !validPorts.contains(port) {
+            return .failure(.malformed)
         }
 
         let host = rawHost.lowercased()

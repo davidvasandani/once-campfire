@@ -10,8 +10,8 @@ changes.
 ## What the app does
 
 - **Address prompt**: accepts only `https://` origins. It rejects `http://`,
-  usernames or passwords in the address, paths, queries and fragments, and
-  input over 2048 bytes. Error messages are fixed text and never repeat what
+  usernames or passwords in the address, paths, queries and fragments,
+  ports outside 1–65535, and input over 2048 bytes. Error messages are fixed text and never repeat what
   you typed.
 - **Browsing**: a full-screen Safari view at the saved origin. Safari handles
   navigation, sign-in redirects, certificate and offline error pages, file
@@ -78,8 +78,8 @@ xcodebuild -project Campfire.xcodeproj -scheme Campfire \
 ```
 
 The unit, launch and server-screen tests need no network.
-`ServerScreenFlowTests` connects to `https://localhost:1`, which the build
-host refuses.
+`ServerScreenFlowTests` connects to `https://campfire.invalid`, which RFC 6761
+reserves so it never resolves; no server is contacted.
 
 The network acceptance test is opt-in. Without the variable it is skipped, and
 a skip means it did not run:
@@ -88,5 +88,14 @@ a skip means it did not run:
 TEST_RUNNER_CAMPFIRE_ACCEPTANCE_URL=https://chat.example.com \
 xcodebuild ... -only-testing:CampfireUITests/SignInPageAcceptanceTests test-without-building
 ```
+
+Before connecting, the test clears the app's Safari website data through
+**Forget server** (using `campfire.invalid`, never contacted), so a simulator
+that once signed in still starts signed out. It passes only if sign-in text is
+read from the web view within 10 s of **Connect**, using one deadline for
+both the Safari view and the page. Text seen after the deadline fails the
+test. If XCUITest cannot read the page at all, the test is skipped with
+`PENDING MANUAL VERIFICATION`: the screenshot is kept for review, but that is
+not a pass.
 
 This directory is not used by the Rails app, its Docker image or its CI.
