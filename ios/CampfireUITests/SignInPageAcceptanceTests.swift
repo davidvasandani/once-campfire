@@ -100,12 +100,16 @@ final class SignInPageAcceptanceTests: XCTestCase {
         // inside a web view count, so the Safari address bar (which shows the
         // host) and the native screens cannot satisfy it.
         // Stop early if Safari shows its own error page instead.
+        // Whether any web content was readable is tracked across every
+        // poll, so content that comes and goes still counts.
         var page = Self.signInPage(in: app)
         var loadError = page == nil && Self.safariErrorPage(in: app)
+        var readable = Self.readableWebContent(in: app)
         while page == nil && !loadError && remaining() > 0 {
             Thread.sleep(forTimeInterval: 0.25)
             page = Self.signInPage(in: app)
             loadError = page == nil && Self.safariErrorPage(in: app)
+            readable = readable || Self.readableWebContent(in: app)
         }
         let elapsed = ProcessInfo.processInfo.systemUptime - start
         let sawWebText = page != nil
@@ -115,7 +119,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         if !sawWebText && !seenAfterDeadline && !loadError {
             loadError = Self.safariErrorPage(in: app)
         }
-        let readable = Self.readableWebContent(in: app)
+        readable = readable || Self.readableWebContent(in: app)
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "sign-in-page"
@@ -173,10 +177,18 @@ final class SignInPageAcceptanceTests: XCTestCase {
         return app.webViews.descendants(matching: .any).matching(error).firstMatch.exists
     }
 
-    /// Whether XCUITest can read any text in the web view at all. If it can,
+    /// Whether XCUITest can read any content in the web view at all: text,
+    /// links or form controls with a label, value or placeholder. If it can,
     /// a missing sign-in page is a failure, not something left to a person.
     static func readableWebContent(in app: XCUIApplication) -> Bool {
-        app.webViews.staticTexts.matching(NSPredicate(format: "label != ''")).firstMatch.exists
+        let types: [XCUIElement.ElementType] = [.staticText, .link, .button, .textField, .secureTextField,
+                                                .textView, .image, .checkBox, .switch]
+        // Not `.other`: Safari labels its scroll bars ("Vertical scroll bar")
+        // as other elements, even on a blank page.
+        let hasContent = NSPredicate(format: "label != '' OR placeholderValue != nil AND placeholderValue != ''")
+        return app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "elementType IN %@", types.map(\.rawValue)))
+            .matching(hasContent).firstMatch.exists
     }
 
     enum Verdict: Equatable { case pass, fail, pending }
