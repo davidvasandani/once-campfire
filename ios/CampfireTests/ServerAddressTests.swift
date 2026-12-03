@@ -112,6 +112,13 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://[::1]:"), .malformed)
     }
 
+    func testDNSNamesRequireNonemptyLabels() {
+        for name in [".", ".example.com", "chat..example.com", "example.com.."] {
+            XCTAssertEqual(error(name), .malformed)
+        }
+        XCTAssertNoThrow(try ServerAddress.parse("chat.example.com.").get())
+    }
+
     func testValidIPLiteralsAreAccepted() {
         XCTAssertEqual(origin("https://192.168.0.10"), "https://192.168.0.10")
         XCTAssertEqual(origin("10.0.0.1:8443"), "https://10.0.0.1:8443")

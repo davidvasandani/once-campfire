@@ -151,7 +151,6 @@ final class SignInPageAcceptanceTests: XCTestCase {
         switch outcome.verdict {
         case .pass: break
         case .fail: XCTFail(outcome.text)
-        case .pending: throw XCTSkip(outcome.text)
         }
     }
 
@@ -204,7 +203,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
             .matching(hasContent).firstMatch.exists
     }
 
-    enum Verdict: Equatable { case pass, fail, pending }
+    enum Verdict: Equatable { case pass, fail }
 
     /// Pure, so the deadline rule is checked without the network
     /// (`testOutcomeRules`).
@@ -223,7 +222,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         if sawReadableContent {
             return (.fail, String(format: "FAIL: the web page was readable but not a supported sign-in page within %.0f s (%.1f s)", deadline, elapsed))
         }
-        return (.pending, String(format: "PENDING MANUAL VERIFICATION: no web content readable by XCUITest within %.0f s (%.1f s); the screenshot is not timed evidence and this is not a pass", deadline, elapsed))
+        return (.fail, String(format: "FAIL: no sign-in controls readable within %.0f s (%.1f s)", deadline, elapsed))
     }
 
     /// Offline check of the deadline rule; runs in every UI-test pass.
@@ -232,7 +231,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         XCTAssertEqual(Self.outcome(sawWebText: true, seenAfterDeadline: false, elapsed: 10).verdict, .pass)
         XCTAssertEqual(Self.outcome(sawWebText: true, seenAfterDeadline: false, elapsed: 10.2).verdict, .fail)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: true, elapsed: 10.4).verdict, .fail)
-        XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, elapsed: 10.1).verdict, .pending)
+        XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, elapsed: 10.1).verdict, .fail)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawLoadError: true, elapsed: 2).verdict, .fail)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawLoadError: true, elapsed: 10.1).verdict, .fail)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawReadableContent: true, elapsed: 10.1).verdict, .fail,

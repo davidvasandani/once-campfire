@@ -138,8 +138,9 @@ enum ServerAddress {
         // as the soft hyphen, so `127.%C2%AD1` would become `127.1`. Rather
         // than model every IDNA rule, allow only what a name is made of.
         if !host.unicodeScalars.allSatisfy(isAllowedInName) { return false }
-        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
-        let last = labels.last == "" && labels.count > 1 ? labels[labels.count - 2] : (labels.last ?? "")
+        let name = host.hasSuffix(".") ? host.dropLast() : host[...]
+        let labels = name.split(separator: ".", omittingEmptySubsequences: false)
+        guard let last = labels.last, !labels.contains(where: { $0.isEmpty }) else { return false }
         // An IPv4 part is decimal digits, or `0x` and hex digits (possibly
         // none), as in the WHATWG parser; `0xlab` is an ordinary name.
         let lower = last.lowercased()

@@ -110,10 +110,8 @@ within 10 s of **Connect**, using one deadline for both the Safari view and
 the page. It fails if the sign-in page comes after the deadline, if Safari
 shows its own load error page (DNS, connection or certificate), or if the
 page is readable but is not a supported sign-in page (such as an HTTP 502).
-Only when XCUITest can read no web content at all is it skipped as
-`PENDING MANUAL VERIFICATION`; the screenshot is kept for review, but that is
-not a pass. The page recognisers read English text, so run it on an English
-simulator; on another language it fails or skips, and never passes.
+A blank or inaccessible page also fails. The test retains a screenshot for
+diagnosis. Run it on an English simulator to match the sign-in page controls.
 
 This directory is not used by the Rails app or its CI, and `.dockerignore`
 keeps it (including any local `DerivedData` or test results) out of the
