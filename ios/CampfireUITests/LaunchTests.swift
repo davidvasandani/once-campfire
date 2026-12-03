@@ -46,4 +46,61 @@ final class LaunchTests: XCTestCase {
         XCTAssertEqual(error.label, "Use an https:// address.")
         XCTAssertTrue(field.exists, "still on the prompt")
     }
+
+    /// Landscape with the largest accessibility text and the URL keyboard up
+    /// leaves too little height for the whole form, so it must scroll: the
+    /// field and Connect both stay reachable and Connect still works.
+    func testPromptScrollsToConnectInLandscapeWithLargeTextAndKeyboard() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = ["-campfire.serverOrigin", "",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+
+        let field = app.textFields["prompt.address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let scroll = app.scrollViews.containing(.textField, identifier: "prompt.address").firstMatch
+        XCTAssertTrue(scroll.exists, "the address form is in a scroll view")
+        UITestScrolling.scrollUntilHittable(field, in: scroll)
+        field.tap()
+        field.typeText("http://chat.example.com")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "keyboard is up")
+
+        let connect = app.buttons["prompt.connect"]
+        UITestScrolling.scrollUntilHittable(connect, in: scroll)
+        connect.tap()
+        XCTAssertTrue(app.staticTexts["prompt.error"].waitForExistence(timeout: 2), "Connect was reachable and ran")
+    }
+}
+
+/// Drags a scroll view in short steps, without momentum, until an element
+/// is wholly inside its visible part (above the keyboard, if one is up) and
+/// tappable, then asserts that it is.
+@MainActor
+enum UITestScrolling {
+    static func scrollUntilHittable(_ element: XCUIElement, in scroll: XCUIElement,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = XCUIApplication().keyboards.firstMatch
+        func visibleRect() -> CGRect {
+            var rect = scroll.frame
+            if keyboard.exists, keyboard.frame.minY < rect.maxY {
+                rect.size.height = max(0, keyboard.frame.minY - rect.minY)
+            }
+            return rect
+        }
+        func visible() -> Bool {
+            element.exists && element.isHittable && visibleRect().contains(element.frame)
+        }
+        for _ in 0..<20 where !visible() {
+            let rect = visibleRect()
+            let step = min(100, rect.height / 3)
+            // A positive offset drags the content down, revealing what is above.
+            let dy = element.frame.midY < rect.midY ? step : -step
+            let start = scroll.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: rect.width / 2, dy: rect.midY - rect.minY))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)))
+        }
+        XCTAssertTrue(visible(), "\(element) not reachable by scrolling", file: file, line: line)
+    }
 }

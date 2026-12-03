@@ -9,7 +9,17 @@ struct AddressPromptView: View {
     @State private var text = ""
     @FocusState private var focused: Bool
 
+    /// Scrolls, so the field and Connect stay reachable above the keyboard in
+    /// landscape or with large text.
     var body: some View {
+        ScrollView {
+            form
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Campfire")
                 .font(.largeTitle.bold())
@@ -44,10 +54,9 @@ struct AddressPromptView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .accessibilityIdentifier("prompt.connect")
-
-            Spacer()
         }
         .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func connect() {

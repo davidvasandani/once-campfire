@@ -13,6 +13,15 @@ final class ServerScreenFlowTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Safari's own "can't open the page" error, read from its web view. The
+    /// failed-load report reaches the app with it, so Done is tapped only
+    /// after the model has heard about the failure, not after a fixed sleep.
+    private func waitForSafariError(_ app: XCUIApplication) {
+        let message = app.webViews.staticTexts
+            .matching(NSPredicate(format: "label CONTAINS[c] 'open the page'")).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 30), "Safari's error page shown")
+    }
+
     /// Safari's toolbar lives in a remote view service. `XCUIElement.tap()` on
     /// its Done button does not reach it (iOS 18.6 Simulator), but a tap at
     /// the button's coordinates does.
@@ -25,9 +34,9 @@ final class ServerScreenFlowTests: XCTestCase {
             .tap()
     }
 
-    private func launchConnectAndFinish() -> XCUIApplication {
+    private func launchConnectAndFinish(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-campfire.serverOrigin", ""]
+        app.launchArguments = ["-campfire.serverOrigin", ""] + extraArguments
         app.launch()
         let field = app.textFields["prompt.address"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -36,8 +45,7 @@ final class ServerScreenFlowTests: XCTestCase {
         app.buttons["prompt.connect"].tap()
 
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "Safari view not presented")
-        // Give Safari time to fail the load and report it.
-        sleep(3)
+        waitForSafariError(app)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "safari-error-page"
         shot.lifetime = .keepAlways
@@ -61,7 +69,7 @@ final class ServerScreenFlowTests: XCTestCase {
 
         app.buttons["home.retry"].tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "Retry presents a new Safari view")
-        sleep(3)
+        waitForSafariError(app)
         tapSafariDone(app)
         XCTAssertTrue(app.buttons["home.retry"].waitForExistence(timeout: 5), "the retried load failed again")
     }
@@ -108,5 +116,24 @@ final class ServerScreenFlowTests: XCTestCase {
         relaunched.launch()
         XCTAssertTrue(relaunched.textFields["prompt.address"].waitForExistence(timeout: 5))
         XCTAssertFalse(relaunched.staticTexts["prompt.error"].exists)
+    }
+
+    /// Landscape with the largest accessibility text leaves too little height
+    /// for the host, failure message and three actions, so the server screen
+    /// must scroll and every action stays reachable.
+    func testServerActionsReachableInLandscapeWithLargeText() {
+        let app = launchConnectAndFinish(extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let scroll = app.scrollViews.containing(.staticText, identifier: "home.host").firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5), "the server screen is in a scroll view")
+        for id in ["home.retry", "home.change", "home.forget"] {
+            UITestScrolling.scrollUntilHittable(app.buttons[id], in: scroll)
+        }
+        app.buttons["home.forget"].tap()
+        XCTAssertTrue(app.staticTexts["Forget campfire.invalid?"].waitForExistence(timeout: 5),
+                      "Forget server was reachable and ran")
     }
 }

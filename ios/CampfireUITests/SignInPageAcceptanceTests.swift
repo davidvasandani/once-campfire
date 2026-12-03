@@ -47,7 +47,9 @@ final class SignInPageAcceptanceTests: XCTestCase {
         app.launchArguments = ["-campfire.serverOrigin", unresolvable]
         app.launch()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10), "saved address opens Safari")
-        sleep(3)
+        let safariError = app.webViews.staticTexts
+            .matching(NSPredicate(format: "label CONTAINS[c] 'open the page'")).firstMatch
+        XCTAssertTrue(safariError.waitForExistence(timeout: 30), "Safari's error page shown")
         tapSafariDone(app)
         XCTAssertTrue(app.buttons["home.forget"].waitForExistence(timeout: 5), "Done returns to the server screen")
         app.buttons["home.forget"].tap()

@@ -13,7 +13,27 @@ struct ServerHomeView: View {
 
     @State private var confirmingForget = false
 
+    /// Scrolls, so every action stays reachable in landscape or with large
+    /// text.
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .disabled(isForgetting)
+        .confirmationDialog(
+            "Forget \(origin.host)?",
+            isPresented: $confirmingForget,
+            titleVisibility: .visible
+        ) {
+            Button("Forget server", role: .destructive, action: onForget)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes the saved address and signs this app out of every site it has opened.")
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(origin.host)
                 .font(.title.bold())
@@ -57,20 +77,8 @@ struct ServerHomeView: View {
             if isForgetting {
                 ProgressView("Clearing website data…")
             }
-
-            Spacer()
         }
         .padding(24)
-        .disabled(isForgetting)
-        .confirmationDialog(
-            "Forget \(origin.host)?",
-            isPresented: $confirmingForget,
-            titleVisibility: .visible
-        ) {
-            Button("Forget server", role: .destructive, action: onForget)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This removes the saved address and signs this app out of every site it has opened.")
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
