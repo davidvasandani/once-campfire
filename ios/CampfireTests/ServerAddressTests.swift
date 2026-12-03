@@ -172,6 +172,8 @@ final class ServerAddressTests: XCTestCase {
             XCTAssertEqual(parsed.url.absoluteString, "https://xn--bcher-kva.example", input)
             XCTAssertEqual(parsed.host, "bücher.example", input)
         }
+        XCTAssertEqual(origin("https://\u{00AD}xn--bcher-kva.example"), "https://xn--bcher-kva.example",
+                       "an ignored character before a valid A-label is dropped, as IDNA does")
         XCTAssertEqual(origin("https://例え.テスト"), "https://xn--r8jz45g.xn--zckzah")
         XCTAssertEqual(origin("https://xn--r8jz45g.xn--zckzah"), "https://xn--r8jz45g.xn--zckzah")
         XCTAssertEqual(origin("https://my_host.example.com"), "https://my_host.example.com", "underscore is allowed")
@@ -193,6 +195,13 @@ final class ServerAddressTests: XCTestCase {
             "https://xn--abc-.example",         // decodes to all-ASCII (UTS #46 15.1)
             "https://XN--ABC-.example",
             "https://chat.xn--abc-.example",
+            "https://\u{00AD}xn--abc-.example",       // characters IDNA ignores cannot hide the prefix
+            "https://x\u{00AD}n--abc-.example",
+            "https://xn--\u{200B}abc-.example",
+            "https://chat.\u{FEFF}xn--abc-.example",
+            "https://\u{034F}xn--abc-\u{FE0F}.example",
+            "https://%C2%ADxn--abc-.example",
+            "https://\u{FF58}\u{FF4E}\u{FF0D}\u{FF0D}abc-.example", // fullwidth xn--
             "https://xn--ab.com",               // not valid Punycode
             "https://chat.xn--99999999999999999999.example", // overflows
             "https://xn--bcher-kv_.example",    // not a Punycode digit
