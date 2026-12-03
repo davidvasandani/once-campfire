@@ -112,6 +112,24 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://[::1]:"), .malformed)
     }
 
+    func testValidIPLiteralsAreAccepted() {
+        XCTAssertEqual(origin("https://192.168.0.10"), "https://192.168.0.10")
+        XCTAssertEqual(origin("10.0.0.1:8443"), "https://10.0.0.1:8443")
+        XCTAssertEqual(origin("https://[fe80::1]"), "https://[fe80::1]")
+        XCTAssertEqual(origin("https://chat.123abc"), "https://chat.123abc", "not an IP: last label is not numeric")
+    }
+
+    /// `URLComponents` accepts these as hosts; Safari refuses them.
+    func testMalformedIPLiteralsAreRejected() {
+        XCTAssertEqual(error("https://999.999.999.999"), .malformed)
+        XCTAssertEqual(error("https://1.2.3.256"), .malformed)
+        XCTAssertEqual(error("1.2.3"), .malformed)
+        XCTAssertEqual(error("https://1.2.3.4.5"), .malformed)
+        XCTAssertEqual(error("https://chat.example.123"), .malformed)
+        XCTAssertEqual(error("https://0x7f.1"), .malformed)
+        XCTAssertEqual(error("https://[::zz]"), .malformed)
+    }
+
     func testGarbageTextIsNotAccepted() {
         if case .success = ServerAddress.parse("not a url at all") {
             XCTFail("garbage text must not parse as an origin")

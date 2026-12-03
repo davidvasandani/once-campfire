@@ -132,6 +132,16 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: ServerStore.key), "https://chat.teemay.org")
     }
 
+    func testMalformedIPDoesNotReplaceAnExistingSavedOrigin() throws {
+        store.save(try origin("https://chat.teemay.org"))
+        let model = makeModel()
+        model.safariDone()
+        model.changeServer()
+        model.connect("999.999.999.999")
+        XCTAssertEqual(model.state, .addressPrompt(.malformed))
+        XCTAssertEqual(defaults.string(forKey: ServerStore.key), "https://chat.teemay.org")
+    }
+
     func testOutOfRangePortDoesNotReplaceAnExistingSavedOrigin() throws {
         store.save(try origin("https://chat.teemay.org"))
         let model = makeModel()

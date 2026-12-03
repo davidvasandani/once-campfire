@@ -11,7 +11,7 @@ changes.
 
 - **Address prompt**: accepts only `https://` origins. It rejects `http://`,
   usernames or passwords in the address, paths, queries and fragments,
-  ports outside 1–65535, and input or saved addresses over 2048 bytes. Error messages are fixed text and never repeat what
+  ports outside 1–65535, malformed IP addresses, and input or saved addresses over 2048 bytes. Error messages are fixed text and never repeat what
   you typed.
 - **Browsing**: a full-screen Safari view at the saved origin. Safari handles
   navigation, sign-in redirects, certificate and offline error pages, file
