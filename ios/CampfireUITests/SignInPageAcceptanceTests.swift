@@ -10,9 +10,10 @@ import XCTest
 /// Outcomes:
 /// - pass: the controls of a supported sign-in page (`signInPage(in:)`) were
 ///   read from the web view within 10 s of Connect;
-/// - fail: Safari or the sign-in page appeared only after the deadline;
-/// - skip (PENDING MANUAL VERIFICATION): XCUITest could not find a supported
-///   sign-in page by the deadline. The screenshot is kept, but a skip is not a pass.
+/// - fail: Safari or the sign-in page appeared only after the deadline, or
+///   Safari showed its own load error page (`safariErrorPage(in:)`) instead;
+/// - skip (PENDING MANUAL VERIFICATION): XCUITest could tell neither a
+///   supported sign-in page nor a Safari error page by the deadline. The screenshot is kept, but a skip is not a pass.
 @MainActor
 final class SignInPageAcceptanceTests: XCTestCase {
     /// SC-003's limit, measured from the Connect tap.
@@ -95,21 +96,25 @@ final class SignInPageAcceptanceTests: XCTestCase {
         // Look for the controls of a supported sign-in page. Only elements
         // inside a web view count, so the Safari address bar (which shows the
         // host) and the native screens cannot satisfy it.
+        // Stop early if Safari shows its own error page instead.
         var page = Self.signInPage(in: app)
-        while page == nil && remaining() > 0 {
+        var loadError = page == nil && Self.safariErrorPage(in: app)
+        while page == nil && !loadError && remaining() > 0 {
             Thread.sleep(forTimeInterval: 0.25)
             page = Self.signInPage(in: app)
+            loadError = page == nil && Self.safariErrorPage(in: app)
         }
         let elapsed = ProcessInfo.processInfo.systemUptime - start
         let sawWebText = page != nil
-        let seenAfterDeadline = !sawWebText && Self.signInPage(in: app) != nil
+        let seenAfterDeadline = !sawWebText && !loadError && Self.signInPage(in: app) != nil
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "sign-in-page"
         shot.lifetime = .keepAlways
         add(shot)
 
-        var outcome = Self.outcome(sawWebText: sawWebText, seenAfterDeadline: seenAfterDeadline, elapsed: elapsed)
+        var outcome = Self.outcome(sawWebText: sawWebText, seenAfterDeadline: seenAfterDeadline,
+                                   sawLoadError: loadError, elapsed: elapsed)
         if let page { outcome.text += " (\(page) sign-in page)" }
         let note = XCTAttachment(string: outcome.text)
         note.name = "acceptance-assertion"
@@ -147,13 +152,26 @@ final class SignInPageAcceptanceTests: XCTestCase {
         return nil
     }
 
+    /// Safari's own error page in the web view: a DNS or connection failure
+    /// ("Safari can’t open the page …") or an untrusted certificate ("This
+    /// Connection Is Not Private"). A refused connection shows a blank page,
+    /// which this cannot recognise.
+    static func safariErrorPage(in app: XCUIApplication) -> Bool {
+        let error = NSPredicate(format: "label CONTAINS[c] 'open the page' OR label CONTAINS[c] 'connection is not private'")
+        return app.webViews.descendants(matching: .any).matching(error).firstMatch.exists
+    }
+
     enum Verdict: Equatable { case pass, fail, pending }
 
     /// Pure, so the deadline rule is checked without the network
     /// (`testOutcomeRules`).
-    static func outcome(sawWebText: Bool, seenAfterDeadline: Bool, elapsed: TimeInterval) -> (verdict: Verdict, text: String) {
+    static func outcome(sawWebText: Bool, seenAfterDeadline: Bool, sawLoadError: Bool = false,
+                        elapsed: TimeInterval) -> (verdict: Verdict, text: String) {
         if sawWebText && elapsed <= deadline {
             return (.pass, String(format: "PASS web-text: sign-in page controls visible %.1f s after Connect", elapsed))
+        }
+        if sawLoadError {
+            return (.fail, String(format: "FAIL: Safari showed its load error page instead of a sign-in page (%.1f s)", elapsed))
         }
         if sawWebText || seenAfterDeadline {
             return (.fail, String(format: "FAIL: sign-in page controls visible only after the %.0f s deadline (%.1f s)", deadline, elapsed))
@@ -168,5 +186,7 @@ final class SignInPageAcceptanceTests: XCTestCase {
         XCTAssertEqual(Self.outcome(sawWebText: true, seenAfterDeadline: false, elapsed: 10.2).verdict, .fail)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: true, elapsed: 10.4).verdict, .fail)
         XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, elapsed: 10.1).verdict, .pending)
+        XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawLoadError: true, elapsed: 2).verdict, .fail)
+        XCTAssertEqual(Self.outcome(sawWebText: false, seenAfterDeadline: false, sawLoadError: true, elapsed: 10.1).verdict, .fail)
     }
 }

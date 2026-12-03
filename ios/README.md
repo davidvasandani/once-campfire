@@ -106,8 +106,9 @@ that once signed in still starts signed out. It passes only if the form controls
 a supported sign-in page (Cloudflare Access's "Log in to …" page, or
 Campfire's email, password and **Go** form) are read from the web view within
 10 s of **Connect**, using one deadline for
-both the Safari view and the page. A sign-in page seen after the deadline
-fails the test. If XCUITest finds no supported sign-in page, the test is skipped with
+both the Safari view and the page. A sign-in page seen after the deadline,
+or Safari's own load error page (DNS, connection or certificate), fails the
+test. If XCUITest can recognise neither, the test is skipped with
 `PENDING MANUAL VERIFICATION`: the screenshot is kept for review, but that is
 not a pass.
 
