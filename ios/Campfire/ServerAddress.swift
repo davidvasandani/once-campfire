@@ -123,6 +123,10 @@ enum ServerAddress {
             var address = in6_addr()
             return inet_pton(AF_INET6, host, &address) == 1
         }
+        // `URLComponents.host` is percent-decoded, so `chat%2Fexample.com`
+        // arrives with a `/`. Refuse the WHATWG forbidden domain code points
+        // (controls, space, delimiters, `%`, DEL) rather than re-escape them.
+        if host.unicodeScalars.contains(where: { forbiddenInDomain.contains($0) }) { return false }
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         let last = labels.last == "" && labels.count > 1 ? labels[labels.count - 2] : (labels.last ?? "")
         // An IPv4 part is decimal digits, or `0x` and hex digits (possibly
@@ -134,6 +138,13 @@ enum ServerAddress {
         var address = in_addr()
         return inet_pton(AF_INET, host, &address) == 1
     }
+
+    /// WHATWG "forbidden domain code points".
+    private static let forbiddenInDomain: CharacterSet = {
+        var set = CharacterSet(charactersIn: "\u{0}"..."\u{1F}")
+        set.insert(charactersIn: " #%/:<>?@[\\]^|\u{7F}")
+        return set
+    }()
 
     /// The text after the port colon, or nil when the authority has no
     /// explicit port. A bracketed IPv6 host's own colons are skipped.

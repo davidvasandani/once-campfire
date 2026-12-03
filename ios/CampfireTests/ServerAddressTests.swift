@@ -136,6 +136,18 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertNotNil(error("https://[192.168.0.1]"), "a bracketed IPv4 is not IPv6")
     }
 
+    /// `URLComponents.host` decodes escapes; a decoded delimiter must not be
+    /// re-escaped into a saved origin Safari cannot load.
+    func testEscapedDelimitersInTheHostAreRejected() {
+        for input in ["https://chat%2Fexample.com", "https://chat%3Fexample.com", "https://chat%23x.com",
+                      "https://chat%40example.com", "https://chat%25example.com", "https://chat%5Cexample.com",
+                      "https://chat%00example.com", "https://chat%7Fexample.com", "https://chat%20example.com"] {
+            XCTAssertNotNil(error(input), input)
+        }
+        XCTAssertNoThrow(try ServerAddress.parse("https://bücher.example").get(),
+                         "a non-ASCII name is not a forbidden code point")
+    }
+
     func testGarbageTextIsNotAccepted() {
         if case .success = ServerAddress.parse("not a url at all") {
             XCTFail("garbage text must not parse as an origin")
