@@ -107,7 +107,12 @@ final class SignInPageAcceptanceTests: XCTestCase {
         }
         let elapsed = ProcessInfo.processInfo.systemUptime - start
         let sawWebText = page != nil
+        // One last look at both outcomes: a page or error that appeared
+        // since the last poll is reported, not left pending.
         let seenAfterDeadline = !sawWebText && !loadError && Self.signInPage(in: app) != nil
+        if !sawWebText && !seenAfterDeadline && !loadError {
+            loadError = Self.safariErrorPage(in: app)
+        }
 
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "sign-in-page"

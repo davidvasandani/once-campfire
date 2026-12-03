@@ -127,6 +127,12 @@ enum ServerAddress {
             var address = in6_addr()
             return inet_pton(AF_INET6, host, &address) == 1
         }
+        // Judge the name as the browser will see it. IDNA (UTS #46) maps
+        // compatibility forms, so fullwidth `．１２３` becomes `.123`, and
+        // treats the ideographic full stops as dots.
+        host = host.precomposedStringWithCompatibilityMapping
+            .replacingOccurrences(of: "\u{3002}", with: ".")
+            .replacingOccurrences(of: "\u{FF61}", with: ".")
         // `URLComponents.host` is percent-decoded, so `chat%2Fexample.com`
         // arrives with a `/`. Refuse the WHATWG forbidden domain code points
         // (controls, space, delimiters, `%`, DEL) rather than re-escape them.

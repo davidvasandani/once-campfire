@@ -150,6 +150,18 @@ final class ServerAddressTests: XCTestCase {
                          "a non-ASCII name is not a forbidden code point")
     }
 
+    /// IDNA maps fullwidth digits and dots, so these are IPv4-like hosts
+    /// (or contain delimiters) once normalized, as Safari sees them.
+    func testHostsAreJudgedAfterIDNAMapping() {
+        XCTAssertNotNil(error("https://chat.example%EF%BC%8E%EF%BC%91%EF%BC%92%EF%BC%93"), "fullwidth .123")
+        XCTAssertNotNil(error("https://chat.example\u{FF0E}\u{FF11}\u{FF12}\u{FF13}"), "typed fullwidth .123")
+        XCTAssertNotNil(error("https://chat.example\u{3002}123"), "ideographic full stop")
+        XCTAssertNotNil(error("https://\u{FF19}\u{FF19}\u{FF19}.1.1.1"), "fullwidth 999.1.1.1")
+        XCTAssertNotNil(error("https://chat%EF%BC%8Fexample.com"), "fullwidth solidus maps to /")
+        XCTAssertNoThrow(try ServerAddress.parse("https://\u{FF11}\u{FF10}.0.0.1").get(),
+                         "fullwidth 10.0.0.1 is a valid IPv4 address once mapped")
+    }
+
     func testGarbageTextIsNotAccepted() {
         if case .success = ServerAddress.parse("not a url at all") {
             XCTFail("garbage text must not parse as an origin")
