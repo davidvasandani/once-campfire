@@ -172,6 +172,8 @@ final class ServerAddressTests: XCTestCase {
             XCTAssertEqual(parsed.url.absoluteString, "https://xn--bcher-kva.example", input)
             XCTAssertEqual(parsed.host, "bücher.example", input)
         }
+        XCTAssertEqual(origin("https://xñn--foo.example"), "https://xn--xn--foo-4za.example",
+                       "a Unicode label is not an A-label because its ASCII letters spell xn--")
         XCTAssertEqual(origin("https://\u{00AD}xn--bcher-kva.example"), "https://xn--bcher-kva.example",
                        "an ignored character before a valid A-label is dropped, as IDNA does")
         XCTAssertEqual(origin("https://例え.テスト"), "https://xn--r8jz45g.xn--zckzah")

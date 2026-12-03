@@ -130,13 +130,16 @@ enum ServerAddress {
             // UTS #46 keeps a valid A-label unchanged, so a typed `xn--`
             // label must come back as typed. WebURL 0.4.2 predates the
             // UTS #46 15.1 rule that refuses an A-label decoding to ASCII
-            // (`xn--abc-` would otherwise be saved as `abc`). Each typed label
-            // is reduced to its ASCII skeleton, so characters IDNA ignores
-            // (all non-ASCII, such as a soft hyphen) cannot hide the prefix.
+            // (`xn--abc-` would otherwise be saved as `abc`). Characters
+            // UTS #46 ignores (soft hyphen, zero-width space, variation
+            // selectors; all Default_Ignorable code points) are removed
+            // first, so they cannot hide the prefix.
             let typed = typedForm(of: hostText)
             let typedLabels = (typed.hasSuffix(".") ? typed.dropLast() : typed[...])
                 .split(separator: ".", omittingEmptySubsequences: false)
-                .map { String(String.UnicodeScalarView($0.unicodeScalars.filter(\.isASCII))) }
+                .map { label in
+                    String(String.UnicodeScalarView(label.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
+                }
             for (index, label) in typedLabels.enumerated() where label.hasPrefix("xn--") {
                 guard index < labels.count, labels[index] == label else { return .failure(.malformed) }
             }
