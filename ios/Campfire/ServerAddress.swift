@@ -93,6 +93,10 @@ enum ServerAddress {
         normalized.host = host
         normalized.port = components.port
         guard let url = normalized.url else { return .failure(.malformed) }
+        // The saved value must pass this same check at the next launch, so
+        // the limit also applies after `https://` is added or the host is
+        // encoded.
+        if url.absoluteString.utf8.count > maxBytes { return .failure(.tooLong) }
         return .success(ServerOrigin(url: url, host: host))
     }
 

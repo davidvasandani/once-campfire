@@ -51,6 +51,15 @@ final class ServerStoreTests: XCTestCase {
         XCTAssertFalse(store.hasSavedValue)
     }
 
+    /// Whatever `parse` accepts must load again: the longest scheme-less
+    /// address that parses still round-trips.
+    func testLongestSchemelessAddressRoundTrips() throws {
+        let host = ServerAddressTests.longHost(bytes: ServerAddress.maxBytes - "https://".utf8.count)
+        let saved = try origin(host)
+        store.save(saved)
+        XCTAssertEqual(store.load(), saved)
+    }
+
     func testStoredInvalidValueLoadsAsNil() {
         defaults.set("http://chat.teemay.org", forKey: ServerStore.key)
         XCTAssertNil(store.load())

@@ -11,7 +11,7 @@ changes.
 
 - **Address prompt**: accepts only `https://` origins. It rejects `http://`,
   usernames or passwords in the address, paths, queries and fragments,
-  ports outside 1–65535, and input over 2048 bytes. Error messages are fixed text and never repeat what
+  ports outside 1–65535, and input or saved addresses over 2048 bytes. Error messages are fixed text and never repeat what
   you typed.
 - **Browsing**: a full-screen Safari view at the saved origin. Safari handles
   navigation, sign-in redirects, certificate and offline error pages, file
@@ -100,4 +100,6 @@ fails the test. If XCUITest finds no supported sign-in page, the test is skipped
 `PENDING MANUAL VERIFICATION`: the screenshot is kept for review, but that is
 not a pass.
 
-This directory is not used by the Rails app, its Docker image or its CI.
+This directory is not used by the Rails app or its CI, and `.dockerignore`
+keeps it (including any local `DerivedData` or test results) out of the
+Docker image.

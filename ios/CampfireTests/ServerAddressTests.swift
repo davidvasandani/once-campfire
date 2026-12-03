@@ -143,6 +143,28 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error(input), .tooLong)
     }
 
+    /// A host of `n` bytes made of 50-byte DNS labels, ending in example.com.
+    static func longHost(bytes n: Int) -> String {
+        let label = String(repeating: "a", count: 49) + "."
+        let tail = "example.com"
+        let body = n - tail.utf8.count
+        return String(repeating: label, count: body / label.utf8.count)
+            + String(repeating: "b", count: body % label.utf8.count) + tail
+    }
+
+    /// The saved URL gains `https://`, so a scheme-less input near the limit
+    /// must be judged by the URL that would be saved, or the next launch
+    /// rejects the app's own saved value.
+    func testSchemelessInputIsLimitedByTheSavedURL() {
+        let fits = Self.longHost(bytes: ServerAddress.maxBytes - "https://".utf8.count)
+        XCTAssertEqual(origin(fits)?.utf8.count, ServerAddress.maxBytes)
+
+        let over = Self.longHost(bytes: ServerAddress.maxBytes - "https://".utf8.count + 1)
+        XCTAssertLessThanOrEqual(over.utf8.count, ServerAddress.maxBytes, "input alone is within the limit")
+        XCTAssertEqual(error(over), .tooLong)
+        XCTAssertEqual(error(Self.longHost(bytes: ServerAddress.maxBytes)), .tooLong)
+    }
+
     func testLimitCountsUTF8BytesNotCharacters() {
         // 700 three-byte characters = 2100 bytes but only 700 characters.
         let input = "https://" + String(repeating: "\u{20AC}", count: 700)
