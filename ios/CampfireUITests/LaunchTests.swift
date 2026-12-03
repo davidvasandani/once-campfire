@@ -53,6 +53,39 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(error.waitForExistence(timeout: 2))
         XCTAssertEqual(error.label, "Use an https:// address.")
         XCTAssertTrue(field.exists, "still on the prompt")
+        XCTAssertFalse(app.buttons["prompt.forget"].exists, "no saved server, so no Forget")
+    }
+
+    /// A saved value that no longer validates can be forgotten from the
+    /// prompt, with confirmation, without connecting anywhere.
+    func testInvalidSavedServerCanBeForgottenFromThePrompt() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-campfire.serverOrigin", "http://chat.example.com"]
+        app.launch()
+
+        let error = app.staticTexts["prompt.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertEqual(error.label, "The saved server address is no longer valid. Enter it again.")
+        let forget = app.buttons["prompt.forget"]
+        XCTAssertTrue(forget.exists, "Forget offered for the invalid saved server")
+
+        forget.tap()
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "confirmation dialog shown")
+        cancel.tap()
+        XCTAssertTrue(forget.waitForExistence(timeout: 5), "cancel keeps the saved value")
+
+        forget.tap()
+        let confirm = app.buttons.matching(identifier: "Forget server").allElementsBoundByIndex
+            .last { $0.exists && $0.isHittable }
+        XCTAssertNotNil(confirm, "dialog's Forget server button")
+        confirm?.tap()
+
+        XCTAssertTrue(app.textFields["prompt.address"].waitForExistence(timeout: 10))
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.buttons["prompt.forget"])
+        expectation(for: gone, evaluatedWith: error)
+        waitForExpectations(timeout: 10)
     }
 
     /// Landscape with the largest accessibility text and the URL keyboard up

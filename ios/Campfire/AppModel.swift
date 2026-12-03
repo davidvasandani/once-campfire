@@ -35,6 +35,7 @@ final class AppModel {
         if let origin = store.load() {
             startBrowsing(origin)
         } else if store.hasSavedValue {
+            savedValueInvalid = true
             state = .addressPrompt(.storedAddressInvalid)
         } else {
             state = .addressPrompt(nil)
@@ -46,6 +47,7 @@ final class AppModel {
         switch ServerAddress.parse(text) {
         case .success(let origin):
             store.save(origin)
+            savedValueInvalid = false
             startBrowsing(origin)
         case .failure(let error):
             state = .addressPrompt(error)
@@ -80,13 +82,34 @@ final class AppModel {
         state = .addressPrompt(nil)
     }
 
+    /// True on the prompt while a saved value exists that no longer
+    /// validates. Forget is then offered there, so the member can reset
+    /// without first connecting to some other server.
+    var canForgetFromPrompt: Bool {
+        guard case .addressPrompt = state else { return false }
+        return savedValueInvalid
+    }
+
+    /// Set at launch when the saved value no longer validates; cleared once
+    /// a valid connect replaces it or Forget removes it.
+    private var savedValueInvalid = false
+
     /// Clear website data first, then the saved origin. If the app dies in
     /// between, the origin is still saved and Forget can be repeated.
+    /// Allowed on the server screen, or on the prompt for an invalid saved
+    /// value (`canForgetFromPrompt`).
     func forget() async {
-        guard case .serverHome = state, !isForgetting else { return }
+        let allowed: Bool
+        switch state {
+        case .serverHome: allowed = true
+        case .addressPrompt: allowed = canForgetFromPrompt
+        case .browsing: allowed = false
+        }
+        guard allowed, !isForgetting else { return }
         isForgetting = true
         await clearer.clearWebsiteData()
         store.clear()
+        savedValueInvalid = false
         isForgetting = false
         state = .addressPrompt(nil)
     }

@@ -294,4 +294,47 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(clearer.calls, 0)
         XCTAssertEqual(model.state, .browsing(try origin("https://chat.teemay.org")))
     }
+
+    // MARK: Forget from the prompt for an invalid saved value
+
+    func testInvalidSavedValueOffersForgetOnThePrompt() {
+        defaults.set("http://chat.teemay.org", forKey: ServerStore.key)
+        let model = makeModel()
+        XCTAssertTrue(model.canForgetFromPrompt)
+        model.connect("still not valid")
+        XCTAssertNotEqual(model.state, .addressPrompt(.storedAddressInvalid))
+        XCTAssertTrue(model.canForgetFromPrompt, "a typing error does not hide Forget")
+        model.connect("https://chat.teemay.org")
+        model.safariDone()
+        model.changeServer()
+        XCTAssertFalse(model.canForgetFromPrompt, "a valid connect replaced the invalid value")
+    }
+
+    func testForgetFromPromptClearsWebsiteDataThenInvalidValue() async {
+        defaults.set("https://chat.teemay.org:", forKey: ServerStore.key)
+        let model = makeModel()
+        XCTAssertEqual(model.state, .addressPrompt(.storedAddressInvalid))
+        await model.forget()
+        XCTAssertEqual(clearer.calls, 1)
+        XCTAssertEqual(clearer.storeHadValueWhenCalled, [true])
+        XCTAssertNil(defaults.object(forKey: ServerStore.key))
+        XCTAssertEqual(model.state, .addressPrompt(nil))
+        XCTAssertFalse(model.canForgetFromPrompt)
+        XCTAssertEqual(makeModel().state, .addressPrompt(nil))
+    }
+
+    func testPromptOffersNoForgetWithoutAnInvalidSavedValue() async throws {
+        let empty = makeModel()
+        XCTAssertFalse(empty.canForgetFromPrompt)
+        await empty.forget()
+        XCTAssertEqual(clearer.calls, 0, "nothing saved: Forget is not offered on the prompt")
+
+        store.save(try origin("https://chat.teemay.org"))
+        let model = makeModel()
+        model.safariDone()
+        model.changeServer()
+        XCTAssertFalse(model.canForgetFromPrompt, "a valid saved server is forgotten from the server screen")
+        await model.forget()
+        XCTAssertEqual(clearer.calls, 0)
+    }
 }

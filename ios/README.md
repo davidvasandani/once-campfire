@@ -20,7 +20,8 @@ changes.
 - **Server screen** (after **Done**): **Open**, or **Retry** with
   "Couldn't load <host>" if the first load failed; **Change server**; and
   **Forget server**.
-- **Forget server**: calls
+- **Forget server**: also offered on the prompt when the saved address no
+  longer validates, so you can reset without connecting elsewhere. It calls
   `SFSafariViewController.DataStore.default.clearWebsiteData` (iOS 16+), then
   removes the saved address. The SDK clears all cookies, local storage and
   cache that *this app's* Safari views have collected, for every site, and

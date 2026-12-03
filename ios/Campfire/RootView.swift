@@ -24,7 +24,12 @@ struct RootView: View {
     private var content: some View {
         switch model.state {
         case .addressPrompt(let error):
-            AddressPromptView(error: error, onConnect: { model.connect($0) })
+            AddressPromptView(
+                error: error,
+                isForgetting: model.isForgetting,
+                onConnect: { model.connect($0) },
+                onForget: model.canForgetFromPrompt ? { Task { await model.forget() } } : nil
+            )
         case .browsing:
             // Covered by the Safari view. Done replaces it with the server screen.
             Color(.systemBackground)
