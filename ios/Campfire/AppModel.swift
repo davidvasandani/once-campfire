@@ -19,6 +19,9 @@ final class AppModel {
     private(set) var state: State = .addressPrompt(nil)
     /// True while Forget is clearing website data. The UI disables actions.
     private(set) var isForgetting = false
+    /// Changes when Forget finishes, so the prompt is rebuilt and drops any
+    /// text typed before it (which might hold a pasted credential).
+    private(set) var promptReset = UUID()
     /// Changes each time a new Safari view should be presented.
     private(set) var browsingSession = UUID()
 
@@ -133,6 +136,7 @@ final class AppModel {
         store.clear()
         savedValueInvalid = false
         changingFrom = nil
+        promptReset = UUID()
         isForgetting = false
         state = .addressPrompt(nil)
     }

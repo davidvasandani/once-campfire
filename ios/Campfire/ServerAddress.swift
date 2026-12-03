@@ -104,7 +104,8 @@ enum ServerAddress {
 
     /// Rejects malformed IP literals, which `URLComponents` accepts as
     /// ordinary hosts but Safari refuses (as the WHATWG URL parser does).
-    /// - A bracketed or colon-containing host must be a valid IPv6 address;
+    /// - A bracketed host must be a valid IPv6 address, and an IPv6 address
+    ///   must be bracketed;
     ///   `bracketed` comes from the authority text, so it holds even if the
     ///   parsed host lost its brackets.
     /// - A host whose last label is numeric (or `0x` + hex digits) is an IPv4 literal and
@@ -119,7 +120,10 @@ enum ServerAddress {
         // Brackets are only for IPv6 in Safari (no IPvFuture such as
         // `[v1.example]`), so every bracketed host takes the IPv6 check.
         if host.contains("[") || host.contains("]") { return false }
-        if bracketed || host.contains(":") {
+        // An IPv6 address must be written in literal brackets. Colons that
+        // arrive without them (decoded from `%3A`) are refused.
+        if host.contains(":") && !bracketed { return false }
+        if bracketed {
             var address = in6_addr()
             return inet_pton(AF_INET6, host, &address) == 1
         }

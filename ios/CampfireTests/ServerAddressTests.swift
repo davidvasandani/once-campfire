@@ -132,6 +132,8 @@ final class ServerAddressTests: XCTestCase {
         XCTAssertEqual(error("https://0x7f000001"), .malformed)
         XCTAssertEqual(error("https://[::zz]"), .malformed)
         XCTAssertNotNil(error("https://[v1.example]"), "IPvFuture is not IPv6")
+        XCTAssertNotNil(error("https://%3A%3A1"), "IPv6 needs literal brackets")
+        XCTAssertNotNil(error("https://fe80%3A%3A1"), "IPv6 needs literal brackets")
         XCTAssertNotNil(error("https://[chat.example.com]"), "a bracketed name is not IPv6")
         XCTAssertNotNil(error("https://[192.168.0.1]"), "a bracketed IPv4 is not IPv6")
     }

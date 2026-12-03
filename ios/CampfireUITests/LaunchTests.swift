@@ -70,6 +70,12 @@ final class LaunchTests: XCTestCase {
         let forget = app.buttons["prompt.forget"]
         XCTAssertTrue(forget.exists, "Forget offered for the invalid saved server")
 
+        let field = app.textFields["prompt.address"]
+        let draft = "https://draft.example.com"
+        field.tap()
+        field.typeText(draft)
+        XCTAssertEqual(field.value as? String, draft)
+
         forget.tap()
         let cancel = app.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5), "confirmation dialog shown")
@@ -83,6 +89,7 @@ final class LaunchTests: XCTestCase {
         confirm?.tap()
 
         XCTAssertTrue(app.textFields["prompt.address"].waitForExistence(timeout: 10))
+        XCTAssertNotEqual(app.textFields["prompt.address"].value as? String, draft, "Forget drops the typed draft")
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: app.buttons["prompt.forget"])
         expectation(for: gone, evaluatedWith: error)

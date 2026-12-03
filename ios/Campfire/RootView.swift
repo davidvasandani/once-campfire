@@ -31,6 +31,7 @@ struct RootView: View {
                 onForget: model.canForgetFromPrompt ? { Task { await model.forget() } } : nil,
                 onCancel: model.canCancelChange ? { model.cancelChange() } : nil
             )
+            .id(model.promptReset)
         case .browsing:
             // Covered by the Safari view. Done replaces it with the server screen.
             Color(.systemBackground)

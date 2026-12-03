@@ -384,6 +384,16 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(makeModel().state, .addressPrompt(nil))
     }
 
+    func testForgetResetsThePromptDraft() async throws {
+        defaults.set("http://chat.teemay.org", forKey: ServerStore.key)
+        let model = makeModel()
+        let before = model.promptReset
+        model.connect("still not valid")
+        XCTAssertEqual(model.promptReset, before, "a rejected Connect keeps the draft")
+        await model.forget()
+        XCTAssertNotEqual(model.promptReset, before, "Forget rebuilds the prompt, dropping the draft")
+    }
+
     func testPromptOffersNoForgetWithoutAnInvalidSavedValue() async throws {
         let empty = makeModel()
         XCTAssertFalse(empty.canForgetFromPrompt)
