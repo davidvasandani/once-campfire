@@ -18,6 +18,7 @@ final class ConversationModelTests: XCTestCase {
         sockets = StubSockets()
         expired = 0
         lostRooms = []
+        defer { model.retryDelay = .seconds(60) }
         model = ConversationModel(
             room: Fixture.room,
             api: CampfireAPI(origin: Fixture.origin, transport: http, credential: Fixture.credential),
@@ -288,6 +289,59 @@ final class ConversationModelTests: XCTestCase {
 
         await eventually("gap filled") { ids == Array(1...7) }
         XCTAssertEqual(catchUps(), 3)
+    }
+
+    func testAFailedCatchUpIsRetriedAfterAPauseWithoutAnotherMessage() async {
+        server.seed(1...3)
+        model.retryDelay = .milliseconds(20)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.seed(4...6)
+        server.failAfterPages = true
+        _ = await subscribe(1)
+        await eventually("failed attempts") { messageRoutes.filter { $0.hasSuffix("after=3") }.count >= 3 }
+        XCTAssertEqual(ids, [1, 2, 3])
+
+        server.failAfterPages = false
+
+        await eventually("gap filled") { ids == Array(1...6) }
+        let settled = messageRoutes.count
+        try? await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(messageRoutes.count, settled, "no more retries once caught up")
+    }
+
+    /// Broadcasts can arrive out of order: a later message's can overtake
+    /// an earlier one's. Only fetched pages say where catch-up resumes.
+    func testLiveEventsDoNotMoveTheCatchUpPoint() async {
+        server.seed(1...3)
+        let first = await goLive()
+        server.seed(4...5)
+        first.push(Cable.event("created", server.messages[4]))
+        await eventually("later message") { ids == [1, 2, 3, 5] }
+
+        // The connection drops before message 4's broadcast.
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        _ = await subscribe(1)
+
+        await eventually("earlier message") { ids == [1, 2, 3, 4, 5] }
+    }
+
+    func testAnEditToAMessageNotLoadedDoesNotMoveOlderPaging() async {
+        server.seed(1...50)
+        let connection = await goLive()
+        XCTAssertEqual(ids.first, 11)
+
+        connection.push(Cable.event("updated", Fixture.message(2, body: "edited long ago", editedAfter: 100)))
+        connection.push(Cable.event("created", server.post(51)))
+        await eventually("later event") { ids.last == 51 }
+        XCTAssertEqual(ids.first, 11)
+
+        await model.loadOlder()
+        XCTAssertEqual(ids, Array(1...51))
+        XCTAssertEqual(messageRoutes.last, "GET /native/rooms/1/messages?before=11")
     }
 
     func testALateAnswerDoesNotUndoALiveEdit() async {

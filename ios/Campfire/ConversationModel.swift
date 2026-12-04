@@ -42,14 +42,18 @@ final class ConversationModel {
     private let onSessionExpired: @MainActor () -> Void
     private let onAccessLost: @MainActor (Int) -> Void
     private var byID: [Int: Message] = [:]
-    /// The newest message known to have nothing missing before it: the end
-    /// of a page, or a live event. The answer to a send doesn't count, since
-    /// other people's messages may sit between it and what came before.
+    /// The newest message a fetched page ended on, which is where catch-up
+    /// resumes. Only pages move it. Live events and the answers to sends
+    /// don't: they can arrive out of order, with other messages missing
+    /// behind them.
     private var syncedThrough: Int?
     /// True once a catch-up has succeeded on the current subscription, so
-    /// false at first and again after every disconnection. While false,
-    /// live events don't move `syncedThrough`: a gap may be open behind them.
+    /// false at first and again after every disconnection.
     private var caughtUp = false
+    private var isCatchingUp = false
+    private var retry: Task<Void, Never>?
+    /// How long after a failed catch-up to try again.
+    var retryDelay: Duration = .seconds(3)
     /// Messages known to be deleted. An answer still on its way can't bring
     /// one back.
     private var removed: Set<Int> = []
@@ -79,16 +83,13 @@ final class ConversationModel {
                 await catchUp()
             case .room(.created(let message)):
                 upsert([message])
-                if caughtUp {
-                    // Events arrive in order on a live subscription.
-                    syncedThrough = message.id
-                } else {
-                    // An earlier catch-up failed. Try again before trusting
-                    // that nothing is missing behind this message.
-                    await catchUp()
-                }
+                // An earlier catch-up failed. Try again rather than trust
+                // that nothing is missing behind this message.
+                if !caughtUp { await catchUp() }
             case .room(.updated(let message)):
-                upsert([message])
+                // An edit to a message older than what is loaded would
+                // otherwise become the point older pages are asked from.
+                if byID[message.id] != nil { upsert([message]) }
             case .room(.removed(let id)):
                 removed.insert(id)
                 byID[id] = nil
@@ -98,15 +99,20 @@ final class ConversationModel {
             case .disconnected(let established):
                 connection = .reconnecting
                 caughtUp = false
+                retry?.cancel()
                 // A connection the server never answered may be a session
                 // that has ended; a request settles which.
                 if !established { await verifySession() }
             }
             if accessLost { break }
         }
+        retry?.cancel()
     }
 
-    func loadLatest() async {
+    /// Returns whether the page was fetched.
+    @discardableResult
+    func loadLatest() async -> Bool {
+        var loaded = false
         await perform {
             let page = try await api.messages(roomID: room.id)
             byID = [:]
@@ -116,9 +122,11 @@ final class ConversationModel {
             // Also when the page is empty: what was shown is gone.
             publish()
             phase = .loaded
+            loaded = true
         } onFailure: {
             if messages.isEmpty { phase = .failed }
         }
+        return loaded
     }
 
     func loadOlder() async {
@@ -188,12 +196,21 @@ final class ConversationModel {
         }
     }
 
-    /// Everything after the newest message held, page by page.
+    /// Everything after the last fetched page, page by page. A failure is
+    /// tried again after a pause, and sooner if another message arrives.
     private func catchUp() async {
+        guard !isCatchingUp else { return }
+        isCatchingUp = true
+        defer { isCatchingUp = false }
+
+        caughtUp = await fetchMissed()
+        if !caughtUp, !accessLost { scheduleRetry() }
+    }
+
+    /// Returns whether everything up to now has been fetched.
+    private func fetchMissed() async -> Bool {
         guard phase == .loaded, var anchor = syncedThrough else {
-            await loadLatest()
-            caughtUp = phase == .loaded
-            return
+            return await loadLatest()
         }
 
         while !Task.isCancelled {
@@ -206,23 +223,26 @@ final class ConversationModel {
                 if error == .messageNotFound { anchorGone = true } else { failed = true }
             }
 
-            if anchorGone {
-                // The message paged from was deleted meanwhile. Start over.
-                await loadLatest()
-                caughtUp = true
-                return
-            }
-            if failed || accessLost { return }
+            // The message paged from was deleted meanwhile. Start over.
+            if anchorGone { return await loadLatest() }
+            if failed || accessLost { return false }
 
             upsert(page)
             if let last = page.last {
                 anchor = last.id
                 syncedThrough = last.id
             }
-            guard page.count >= CampfireAPI.pageSize else {
-                caughtUp = true
-                return
-            }
+            if page.count < CampfireAPI.pageSize { return true }
+        }
+        return false
+    }
+
+    private func scheduleRetry() {
+        retry?.cancel()
+        retry = Task { [weak self, retryDelay] in
+            try? await Task.sleep(for: retryDelay)
+            guard !Task.isCancelled, let self, !self.caughtUp, self.connection == .live else { return }
+            await self.catchUp()
         }
     }
 
