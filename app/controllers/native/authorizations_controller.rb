@@ -20,9 +20,12 @@ class Native::AuthorizationsController < ApplicationController
   end
 
   def create
-    code = Native::Authorization.issue(user: Current.user, code_challenge: code_challenge)
-
-    redirect_to callback_url(code: code, state: state, access_token: access_token), allow_other_host: true, status: :see_other
+    if code = Native::Authorization.issue(session: Current.session, code_challenge: code_challenge)
+      redirect_to callback_url(code: code, state: state, access_token: access_token), allow_other_host: true, status: :see_other
+    else
+      # Signed out, or the password changed, while the page was open.
+      request_authentication
+    end
   end
 
   private

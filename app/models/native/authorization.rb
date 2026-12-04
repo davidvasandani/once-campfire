@@ -16,12 +16,20 @@ class Native::Authorization < ApplicationRecord
   scope :expired, -> { where(expires_at: ..Time.current) }
 
   class << self
-    # Returns the code, which exists nowhere else.
-    def issue(user:, code_challenge:)
-      expired.delete_all
+    # Returns the code, which exists nowhere else, or nil when the browser session that allowed it has ended.
+    #
+    # The session is looked up again inside the transaction that stores the authorization, which holds the
+    # database's write lock from its start. A password change ends sessions and authorizations together, so it
+    # lands wholly before this, and nothing is issued, or wholly after, and takes the new authorization with it.
+    def issue(session:, code_challenge:)
+      transaction do
+        if Session.uncached { Session.exists?(session.id) }
+          expired.delete_all
 
-      SecureRandom.urlsafe_base64(32).tap do |code|
-        create! user: user, code_challenge: code_challenge, code_digest: digest(code), expires_at: EXPIRES_IN.from_now
+          SecureRandom.urlsafe_base64(32).tap do |code|
+            create! user: session.user, code_challenge: code_challenge, code_digest: digest(code), expires_at: EXPIRES_IN.from_now
+          end
+        end
       end
     end
 

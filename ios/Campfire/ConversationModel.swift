@@ -50,6 +50,9 @@ final class ConversationModel {
     /// True once a catch-up has succeeded on the current subscription, so
     /// false at first and again after every disconnection.
     private var caughtUp = false
+    /// Edits to messages not loaded yet, newest per message, for when a
+    /// page that holds an older copy arrives.
+    private var unloadedEdits: [Int: Message] = [:]
     private var isCatchingUp = false
     private var retry: Task<Void, Never>?
     /// How long after a failed catch-up to try again.
@@ -89,7 +92,14 @@ final class ConversationModel {
             case .room(.updated(let message)):
                 // An edit to a message older than what is loaded would
                 // otherwise become the point older pages are asked from.
-                if byID[message.id] != nil { upsert([message]) }
+                // It is kept aside instead, in case a page already on its
+                // way holds the earlier text.
+                if byID[message.id] != nil {
+                    upsert([message])
+                } else {
+                    if unloadedEdits.count >= 500 { unloadedEdits.removeAll() }
+                    unloadedEdits[message.id] = message
+                }
             case .room(.removed(let id)):
                 removed.insert(id)
                 byID[id] = nil
@@ -254,9 +264,12 @@ final class ConversationModel {
 
     private func upsert(_ incoming: [Message]) {
         guard !incoming.isEmpty, !accessLost else { return }
-        for message in incoming where !removed.contains(message.id) {
+        for var message in incoming where !removed.contains(message.id) {
             // An answer that set out before a live edit must not undo it.
             if let held = byID[message.id], held.updatedAt > message.updatedAt { continue }
+            if let edit = unloadedEdits.removeValue(forKey: message.id), edit.updatedAt > message.updatedAt {
+                message = edit
+            }
             byID[message.id] = message
         }
         let delivered = Set(incoming.map(\.clientMessageId))

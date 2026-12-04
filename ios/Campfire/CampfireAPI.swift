@@ -4,16 +4,21 @@ protocol HTTPTransport: Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
-/// A session with no cookie jar, no cache and no credential storage, that
-/// never follows a redirect: the app's credentials go to the selected server
-/// and nowhere it points to.
-final class URLSessionTransport: NSObject, HTTPTransport, URLSessionTaskDelegate {
-    private let session: URLSession
-
-    override init() {
-        session = URLSession(configuration: Self.configuration())
-        super.init()
+/// Refuses every redirect, for any task in the session. The app's
+/// credentials go to the selected server and nowhere it points to.
+final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+    ) async -> URLRequest? {
+        nil
     }
+}
+
+/// A session with no cookie jar, no cache and no credential storage, that
+/// never follows a redirect.
+struct URLSessionTransport: HTTPTransport {
+    private let session = URLSession(configuration: Self.configuration(), delegate: NoRedirects(), delegateQueue: nil)
 
     static func configuration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
@@ -28,16 +33,9 @@ final class URLSessionTransport: NSObject, HTTPTransport, URLSessionTaskDelegate
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await session.data(for: request, delegate: self)
+        let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, response)
-    }
-
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
-    ) async -> URLRequest? {
-        nil
     }
 }
 

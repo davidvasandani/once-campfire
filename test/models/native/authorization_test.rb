@@ -2,7 +2,7 @@ require "test_helper"
 
 class Native::AuthorizationTest < ActiveSupport::TestCase
   setup do
-    @code = Native::Authorization.issue(user: users(:david), code_challenge: native_code_challenge)
+    @code = Native::Authorization.issue(session: sessions(:david_safari), code_challenge: native_code_challenge)
   end
 
   test "the code and its verifier redeem for the user who consented" do
@@ -82,14 +82,32 @@ class Native::AuthorizationTest < ActiveSupport::TestCase
     assert_nil Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
   end
 
+  test "nothing is issued for a browser session that has ended" do
+    session = users(:jason).sessions.create!
+    session.destroy
+
+    assert_no_difference -> { Native::Authorization.count } do
+      assert_nil Native::Authorization.issue(session: session, code_challenge: native_code_challenge)
+    end
+  end
+
+  test "the browser session is checked inside the transaction that stores the authorization" do
+    depth = nil
+    Session.stubs(:exists?).with { depth = Session.connection.open_transactions; true }.returns(true)
+
+    Native::Authorization.issue(session: users(:jason).sessions.create!, code_challenge: native_code_challenge)
+
+    assert_operator depth, :>=, 1
+  end
+
   test "issuing sweeps expired codes" do
     travel 2.minutes
-    Native::Authorization.issue(user: users(:jason), code_challenge: native_code_challenge)
+    Native::Authorization.issue(session: users(:jason).sessions.create!, code_challenge: native_code_challenge)
 
     assert_equal [ users(:jason) ], Native::Authorization.all.map(&:user)
   end
 
   test "a malformed challenge isn't issued a code" do
-    assert_raises(ActiveRecord::RecordInvalid) { Native::Authorization.issue(user: users(:david), code_challenge: "plain") }
+    assert_raises(ActiveRecord::RecordInvalid) { Native::Authorization.issue(session: sessions(:david_safari), code_challenge: "plain") }
   end
 end

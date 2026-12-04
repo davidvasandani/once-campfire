@@ -63,6 +63,15 @@ class Native::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, Native::Authorization.count
   end
 
+  test "create issues nothing when the browser session ended while the page was open" do
+    sign_in :david
+    Native::Authorization.stubs(:issue).returns(nil)
+
+    post native_authorization_url, params: @params
+
+    assert_redirected_to new_session_url
+  end
+
   test "create requires the form's CSRF token" do
     sign_in :david
 

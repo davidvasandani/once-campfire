@@ -344,6 +344,22 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(messageRoutes.last, "GET /native/rooms/1/messages?before=11")
     }
 
+    func testAnEditThatArrivesBeforeItsPageIsKept() async {
+        server.seed(1...50)
+        let connection = await goLive()
+
+        // Message 2 is edited while it is still on an unloaded page.
+        connection.push(Cable.event("updated", Fixture.message(2, body: "edited before loading", editedAfter: 100)))
+        connection.push(Cable.event("created", server.post(51)))
+        await eventually("later event") { ids.last == 51 }
+
+        // The page, fetched from a server copy older than the edit.
+        await model.loadOlder()
+
+        XCTAssertEqual(model.messages.first { $0.id == 2 }?.body.plainText, "edited before loading")
+        XCTAssertEqual(ids, Array(1...51))
+    }
+
     func testALateAnswerDoesNotUndoALiveEdit() async {
         let connection = await goLive()
         // The edit is broadcast while the send's answer is still on its way.

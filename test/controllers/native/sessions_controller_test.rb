@@ -2,7 +2,7 @@ require "test_helper"
 
 class Native::SessionsControllerTest < ActionDispatch::IntegrationTest
   setup do
-    @code = Native::Authorization.issue(user: users(:kevin), code_challenge: native_code_challenge)
+    @code = Native::Authorization.issue(session: users(:kevin).sessions.create!, code_challenge: native_code_challenge)
   end
 
   test "create trades the code and verifier for a session of the app's own" do

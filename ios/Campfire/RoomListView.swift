@@ -28,7 +28,7 @@ struct RoomListView: View {
                 }
                 .navigationDestination(for: Room.self) { room in
                     ConversationView(
-                        model: session.conversation(for: room) { model.sessionExpired() },
+                        model: session.conversation(for: room),
                         onRead: { rooms.markRead(room.id) }
                     )
                     .id(room.id)

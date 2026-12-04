@@ -12,7 +12,9 @@ protocol WebSocketTransport: Sendable {
 }
 
 struct URLSessionWebSocketTransport: WebSocketTransport {
-    private let session = URLSession(configuration: URLSessionTransport.configuration())
+    /// The handshake is an HTTP request and carries the same credentials,
+    /// so it gets the same refusal to follow a redirect.
+    private let session = URLSession(configuration: URLSessionTransport.configuration(), delegate: NoRedirects(), delegateQueue: nil)
 
     func connect(_ request: URLRequest) -> any WebSocketConnection {
         let task = session.webSocketTask(with: request)

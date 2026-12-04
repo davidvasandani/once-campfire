@@ -9,14 +9,19 @@ final class ChatSession {
     let cable: CableClient
     let rooms: RoomListModel
 
+    /// Reports that this session, and not whichever one is current by the
+    /// time a late answer arrives, has ended.
+    private let onSessionExpired: @MainActor () -> Void
+
     init(origin: ServerOrigin, api: CampfireAPI, sockets: any WebSocketTransport, onSessionExpired: @escaping @MainActor () -> Void) {
         self.origin = origin
         self.api = api
+        self.onSessionExpired = onSessionExpired
         cable = CableClient(api: api, transport: sockets)
         rooms = RoomListModel(api: api, onSessionExpired: onSessionExpired)
     }
 
-    func conversation(for room: Room, onSessionExpired: @escaping @MainActor () -> Void) -> ConversationModel {
+    func conversation(for room: Room) -> ConversationModel {
         ConversationModel(room: room, api: api, cable: cable, onSessionExpired: onSessionExpired) { [rooms] roomID in
             rooms.remove(roomID)
         }
@@ -200,7 +205,14 @@ final class AppModel {
     /// The server, or Cloudflare Access in front of it, no longer accepts
     /// the session. The credential is useless and is removed.
     func sessionExpired() {
-        guard case .signedIn(let origin) = state else { return }
+        if let credential = session?.api.credential { sessionExpired(credential) }
+    }
+
+    /// A request made under `credential` was refused. Ignored when that is
+    /// no longer the session in use: the answer was late, and the person
+    /// has signed in again since.
+    func sessionExpired(_ credential: Credential) {
+        guard case .signedIn(let origin) = state, session?.api.credential == credential else { return }
         end(origin)
         state = .signedOut(origin, .sessionExpired)
     }
@@ -223,7 +235,7 @@ final class AppModel {
             let loaded = try await api.identity()
             if session?.api.credential == api.credential { identity = loaded }
         } catch APIError.sessionExpired {
-            sessionExpired()
+            if let credential = api.credential { sessionExpired(credential) }
         } catch {}
     }
 
@@ -298,7 +310,7 @@ final class AppModel {
     private func begin(_ origin: ServerOrigin, _ credential: Credential, identity: Identity?) {
         self.identity = identity
         session = ChatSession(origin: origin, api: api(for: origin, credential: credential), sockets: sockets) { [weak self] in
-            self?.sessionExpired()
+            self?.sessionExpired(credential)
         }
         state = .signedIn(origin)
     }

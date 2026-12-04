@@ -316,6 +316,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.state, .signedOut(origin, .sessionExpired))
     }
 
+    func testALateRefusalForAnEarlierSessionLeavesTheNewOneAlone() async {
+        await signedIn()
+        let earlier = model.session!
+        await model.signOut()
+        http.handle { [unowned self] request in
+            request.route == "POST /native/session"
+                ? .json(["token": "secondtoken0123456789", "user": ["id": 2, "name": "Ann"], "account": ["name": "Example"]], status: 201)
+                : self.server(request)
+        }
+        await model.signIn()
+        XCTAssertEqual(model.state, .signedIn(origin))
+
+        // A refresh the first session started is answered only now.
+        http.handle { _ in .error("unauthorized", status: 401) }
+        await earlier.rooms.load()
+
+        XCTAssertEqual(model.state, .signedIn(origin))
+        XCTAssertEqual(credentials.load(for: origin)?.sessionToken, "secondtoken0123456789")
+    }
+
     func testRelaunchAfterSignOutStaysSignedOut() async {
         await signedIn()
         await model.signOut()
