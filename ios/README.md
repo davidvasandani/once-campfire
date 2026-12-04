@@ -70,6 +70,9 @@ of your rooms, each room's messages, and a composer. The server needs the
 - **iPhone only.** iOS 18.0 or later.
 - Edits and deletions made while the app was disconnected appear the next
   time the room is opened, not on reconnection.
+- A send is retried under the same id and the server answers with the
+  message it already made. If that message was deleted in between, the retry
+  posts it again.
 
 ## Layout
 

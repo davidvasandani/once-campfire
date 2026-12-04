@@ -370,6 +370,7 @@ final class ConversationModelTests: XCTestCase {
             let reply = try server!.reply(to: request)
             if request.route == "GET /native/rooms/1/messages" {
                 connection.push(Cable.event("created", Fixture.message(51)))
+                connection.push(Cable.event("updated", Fixture.message(50, body: "edited during the reload", editedAfter: 100)))
                 Thread.sleep(forTimeInterval: 0.05)
             }
             return reply
@@ -381,6 +382,7 @@ final class ConversationModelTests: XCTestCase {
 
         XCTAssertEqual(ids.last, 51)
         XCTAssertFalse(ids.contains(11))
+        XCTAssertEqual(model.messages.first { $0.id == 50 }?.body.plainText, "edited during the reload")
     }
 
     func testALateAnswerDoesNotUndoALiveEdit() async {
@@ -444,6 +446,21 @@ final class ConversationModelTests: XCTestCase {
 
         await eventually("everything fetched") { ids == [1, 2] + Array(4...60) }
         XCTAssertTrue(messageRoutes.contains("GET /native/rooms/1/messages?after=2"))
+    }
+
+    func testCatchUpDoesNotResumeFromASendNewerThanItsDeletedAnchor() async {
+        server.seed(1...1)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(1)
+        server.seed(2...4)
+        await model.send("sent while disconnected")
+        _ = await subscribe(1)
+
+        await eventually("missed messages") { ids.count == 4 }
+        XCTAssertEqual(Array(ids.prefix(3)), [2, 3, 4])
     }
 
     func testCatchUpStartsOverWhenTheNewestMessageWasDeleted() async {

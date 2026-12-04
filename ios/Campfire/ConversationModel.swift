@@ -100,6 +100,7 @@ final class ConversationModel {
                 // way holds the earlier text.
                 if byID[message.id] != nil {
                     upsert([message])
+                    arrivedDuringReload?.append(message)
                 } else {
                     if unloadedEdits.count >= 500 { unloadedEdits.removeAll() }
                     unloadedEdits[message.id] = message
@@ -248,7 +249,9 @@ final class ConversationModel {
                 removed.insert(anchor)
                 byID[anchor] = nil
                 publish()
-                guard let earlier = messages.last(where: { $0.id < anchor })?.id ?? messages.last?.id else {
+                // Only an earlier one will do: a newer message, such as the
+                // answer to a send, has the gap behind it.
+                guard let earlier = messages.last(where: { $0.id < anchor })?.id else {
                     return await loadLatest()
                 }
                 anchor = earlier
