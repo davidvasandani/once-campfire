@@ -205,6 +205,38 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertTrue(messageRoutes.contains("GET /native/rooms/1/messages?after=43"))
     }
 
+    /// HTTP can work while the live connection is down. A send made then
+    /// must not move the point catch-up resumes from past what was missed.
+    func testASendWhileDisconnectedDoesNotHideWhatWasMissed() async {
+        server.seed(1...3)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.seed(4...6)
+        await model.send("sent while disconnected")
+        XCTAssertEqual(model.messages.last?.body.plainText, "sent while disconnected")
+
+        _ = await subscribe(1)
+
+        await eventually("missed messages") { ids.count == 7 }
+        XCTAssertEqual(Array(ids.prefix(6)), Array(1...6))
+        XCTAssertTrue(messageRoutes.contains("GET /native/rooms/1/messages?after=3"))
+    }
+
+    func testCatchUpClearsTheScreenWhenEverythingWasDeleted() async {
+        server.seed(1...1)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(1)
+        _ = await subscribe(1)
+
+        await eventually("cleared") { ids.isEmpty }
+        XCTAssertEqual(model.phase, .loaded)
+    }
+
     func testCatchUpStartsOverWhenTheNewestMessageWasDeleted() async {
         server.seed(1...3)
         let first = await goLive()

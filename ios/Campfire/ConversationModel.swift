@@ -42,6 +42,10 @@ final class ConversationModel {
     private let onSessionExpired: @MainActor () -> Void
     private let onAccessLost: @MainActor (Int) -> Void
     private var byID: [Int: Message] = [:]
+    /// The newest message known to have nothing missing before it: the end
+    /// of a page, or a live event. The answer to a send doesn't count, since
+    /// other people's messages may sit between it and what came before.
+    private var syncedThrough: Int?
 
     init(
         room: Room, api: CampfireAPI, cable: CableClient,
@@ -66,7 +70,11 @@ final class ConversationModel {
             case .subscribed:
                 connection = .live
                 await catchUp()
-            case .room(.created(let message)), .room(.updated(let message)):
+            case .room(.created(let message)):
+                upsert([message])
+                // Events arrive in order on a live subscription.
+                if connection == .live { syncedThrough = message.id }
+            case .room(.updated(let message)):
                 upsert([message])
             case .room(.removed(let id)):
                 byID[id] = nil
@@ -87,8 +95,11 @@ final class ConversationModel {
         await perform {
             let page = try await api.messages(roomID: room.id)
             byID = [:]
+            syncedThrough = page.last?.id
             hasOlder = page.count >= CampfireAPI.pageSize
             upsert(page)
+            // Also when the page is empty: what was shown is gone.
+            publish()
             phase = .loaded
         } onFailure: {
             if messages.isEmpty { phase = .failed }
@@ -146,12 +157,11 @@ final class ConversationModel {
 
     /// Everything after the newest message held, page by page.
     private func catchUp() async {
-        guard phase == .loaded, let newest = messages.last else {
+        guard phase == .loaded, var anchor = syncedThrough else {
             await loadLatest()
             return
         }
 
-        var anchor = newest.id
         for _ in 0..<50 {
             var page: [Message] = []
             var anchorGone = false
@@ -170,8 +180,11 @@ final class ConversationModel {
             if failed || accessLost { return }
 
             upsert(page)
-            guard page.count >= CampfireAPI.pageSize, let last = page.last else { return }
-            anchor = last.id
+            if let last = page.last {
+                anchor = last.id
+                syncedThrough = last.id
+            }
+            guard page.count >= CampfireAPI.pageSize else { return }
         }
     }
 

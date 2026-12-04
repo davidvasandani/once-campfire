@@ -36,6 +36,22 @@ class Native::MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal ordered.select { |m| m.created_at > anchor.created_at }.first(Message::PAGE_SIZE).pluck(:id), response.parsed_body["messages"].pluck("id")
   end
 
+  test "messages made in the same instant are not lost between pages" do
+    room = rooms(:watercooler)
+    room.messages.destroy_all
+    at = Time.zone.parse("2026-12-04 10:00:00")
+    messages = 5.times.map { |i| room.messages.create!(creator: users(:david), body: "tie #{i}", client_message_id: "tie-#{i}-0000", created_at: at) }.sort_by(&:id)
+
+    get native_room_messages_url(room, after: messages[1].id), headers: native_headers
+    assert_equal messages[2..].pluck(:id), response.parsed_body["messages"].pluck("id")
+
+    get native_room_messages_url(room, before: messages[3].id), headers: native_headers
+    assert_equal messages[..2].pluck(:id), response.parsed_body["messages"].pluck("id")
+
+    get native_room_messages_url(room), headers: native_headers
+    assert_equal messages.pluck(:id), response.parsed_body["messages"].pluck("id")
+  end
+
   test "index after the newest message is empty" do
     get native_room_messages_url(@room, after: @room.messages.ordered.last.id), headers: native_headers
 
@@ -136,6 +152,19 @@ class Native::MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal first, response.parsed_body
   end
 
+  test "the lookup and the insert of a send share one transaction" do
+    in_transaction = nil
+    Message.any_instance.stubs(:process_attachment).with { in_transaction = Message.connection.transaction_open?; true }
+    existing_checked_in_transaction = nil
+    Native::MessagesController.any_instance.stubs(:existing_message).with { existing_checked_in_transaction = Message.connection.open_transactions; true }.returns(nil)
+
+    post native_room_messages_url(@room), params: { message: { body: "atomic", client_message_id: @client_message_id } }, as: :json, headers: native_headers
+
+    assert_response :created
+    assert in_transaction
+    assert_operator existing_checked_in_transaction, :>=, 1
+  end
+
   test "another member's client_message_id isn't theirs to reuse" do
     post native_room_messages_url(@room), params: { message: { body: "mine", client_message_id: @client_message_id } }, as: :json, headers: native_headers
 
@@ -146,7 +175,8 @@ class Native::MessagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create refuses an empty or oversized body and a malformed client_message_id" do
-    [ { body: "" }, { body: "   " }, { body: "x" * 10_001 }, { body: "ok", client_message_id: "bad id!" } ].each do |message|
+    [ { body: "" }, { body: "   " }, { body: "x" * 10_001 }, { body: 12345 }, { body: "ok", client_message_id: "bad id!" },
+      { body: "ok", client_message_id: 1234567890 }, { body: "ok", client_message_id: true } ].each do |message|
       assert_no_difference -> { Message.count } do
         post native_room_messages_url(@room), params: { message: message }, as: :json, headers: native_headers
       end

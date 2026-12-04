@@ -89,6 +89,8 @@ class User < ApplicationRecord
     # replace the saved change an after_commit condition reads.
     def sign_out_all_sessions
       sessions.delete_all
+      # A sign-in an app was allowed just before the change mustn't become a session after it.
+      native_authorizations.delete_all
       push_subscriptions.delete_all
       self.class.current_transaction.after_commit { disconnect_signed_out_sessions }
     end

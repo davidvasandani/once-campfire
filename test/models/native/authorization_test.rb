@@ -48,6 +48,13 @@ class Native::AuthorizationTest < ActiveSupport::TestCase
     assert_nil Native::Authorization.redeem(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
   end
 
+  test "a code allowed before a password change doesn't redeem after it" do
+    users(:david).update! password: "another-secret-123"
+
+    assert_nil Native::Authorization.redeem(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
+    assert_equal 0, users(:david).sessions.count
+  end
+
   test "issuing sweeps expired codes" do
     travel 2.minutes
     Native::Authorization.issue(user: users(:jason), code_challenge: native_code_challenge)

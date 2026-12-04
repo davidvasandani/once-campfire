@@ -12,29 +12,42 @@ class Native::MessagesController < Native::BaseController
   end
 
   # Sending again with the same client_message_id returns the message it made the first time, so an app that never
-  # heard back can retry without posting twice.
+  # heard back can retry without posting twice. The lookup and the insert share a transaction, which holds SQLite's
+  # write lock from its start, so a retry that overlaps the original waits for it and then finds its message.
   def create
-    if message = existing_message
-      render json: Native::Serializer.message(message)
-    elsif valid_message?
-      message = @room.messages.create_with_attachment!(body: body_html, client_message_id: client_message_id)
+    return render_error(:invalid_message, :unprocessable_content) unless valid_message?
+
+    message, created = Message.transaction do
+      if existing = existing_message
+        [ existing, false ]
+      else
+        [ @room.messages.create_with_attachment!(body: body_html, client_message_id: client_message_id), true ]
+      end
+    end
+
+    if created
       message.broadcast_create(html: render_message_html(message))
       deliver_webhooks_to_bots(message)
-
-      render json: Native::Serializer.message(message), status: :created
-    else
-      render_error :invalid_message, :unprocessable_content
     end
+
+    render json: Native::Serializer.message(message), status: created ? :created : :ok
   end
 
   private
+    # Pages run in (created_at, id) order and from both, so two messages made in the same instant are never split
+    # with one of them lost between pages.
     def find_paged_messages
-      messages = @room.messages.with_presentation
+      messages = @room.messages.with_presentation.reorder(:created_at, :id)
 
       case
-      when params[:before].present? then messages.page_before(@room.messages.find(params[:before]))
-      when params[:after].present?  then messages.page_after(@room.messages.find(params[:after]))
-      else                               messages.last_page
+      when params[:before].present?
+        anchor = @room.messages.find(params[:before])
+        messages.where("messages.created_at < :at OR (messages.created_at = :at AND messages.id < :id)", at: anchor.created_at, id: anchor.id).last(Message::PAGE_SIZE)
+      when params[:after].present?
+        anchor = @room.messages.find(params[:after])
+        messages.where("messages.created_at > :at OR (messages.created_at = :at AND messages.id > :id)", at: anchor.created_at, id: anchor.id).first(Message::PAGE_SIZE)
+      else
+        messages.last(Message::PAGE_SIZE)
       end
     end
 
@@ -50,13 +63,14 @@ class Native::MessagesController < Native::BaseController
       message_params[:client_message_id].presence
     end
 
+    # JSON can carry a number or a boolean where the text belongs.
     def valid_message?
-      body_text.present? && body_text.length <= MAX_BODY_LENGTH &&
-        (client_message_id.nil? || client_message_id.match?(CLIENT_MESSAGE_ID_FORMAT))
+      message_params[:body].is_a?(String) && body_text.present? && body_text.length <= MAX_BODY_LENGTH &&
+        (client_message_id.nil? || (client_message_id.is_a?(String) && client_message_id.match?(CLIENT_MESSAGE_ID_FORMAT)))
     end
 
     def existing_message
-      if client_message_id&.match?(CLIENT_MESSAGE_ID_FORMAT)
+      if client_message_id
         @room.messages.with_presentation.find_by(creator: Current.user, client_message_id: client_message_id)
       end
     end
