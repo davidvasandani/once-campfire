@@ -46,6 +46,13 @@ final class ConversationModel {
     /// of a page, or a live event. The answer to a send doesn't count, since
     /// other people's messages may sit between it and what came before.
     private var syncedThrough: Int?
+    /// False from a reconnection until its catch-up has succeeded. While
+    /// false, live events don't move `syncedThrough`: a gap is still open
+    /// behind them.
+    private var caughtUp = true
+    /// Messages known to be deleted. An answer still on its way can't bring
+    /// one back.
+    private var removed: Set<Int> = []
 
     init(
         room: Room, api: CampfireAPI, cable: CableClient,
@@ -72,17 +79,25 @@ final class ConversationModel {
                 await catchUp()
             case .room(.created(let message)):
                 upsert([message])
-                // Events arrive in order on a live subscription.
-                if connection == .live { syncedThrough = message.id }
+                if caughtUp {
+                    // Events arrive in order on a live subscription.
+                    syncedThrough = message.id
+                } else {
+                    // An earlier catch-up failed. Try again before trusting
+                    // that nothing is missing behind this message.
+                    await catchUp()
+                }
             case .room(.updated(let message)):
                 upsert([message])
             case .room(.removed(let id)):
+                removed.insert(id)
                 byID[id] = nil
                 publish()
             case .rejected:
                 loseAccess()
             case .disconnected(let established):
                 connection = .reconnecting
+                caughtUp = false
                 // A connection the server never answered may be a session
                 // that has ended; a request settles which.
                 if !established { await verifySession() }
@@ -159,6 +174,7 @@ final class ConversationModel {
     private func catchUp() async {
         guard phase == .loaded, var anchor = syncedThrough else {
             await loadLatest()
+            caughtUp = phase == .loaded
             return
         }
 
@@ -175,6 +191,7 @@ final class ConversationModel {
             if anchorGone {
                 // The message paged from was deleted meanwhile. Start over.
                 await loadLatest()
+                caughtUp = true
                 return
             }
             if failed || accessLost { return }
@@ -184,7 +201,10 @@ final class ConversationModel {
                 anchor = last.id
                 syncedThrough = last.id
             }
-            guard page.count >= CampfireAPI.pageSize else { return }
+            guard page.count >= CampfireAPI.pageSize else {
+                caughtUp = true
+                return
+            }
         }
     }
 
@@ -196,7 +216,9 @@ final class ConversationModel {
 
     private func upsert(_ incoming: [Message]) {
         guard !incoming.isEmpty, !accessLost else { return }
-        for message in incoming {
+        for message in incoming where !removed.contains(message.id) {
+            // An answer that set out before a live edit must not undo it.
+            if let held = byID[message.id], held.updatedAt > message.updatedAt { continue }
             byID[message.id] = message
         }
         let delivered = Set(incoming.map(\.clientMessageId))

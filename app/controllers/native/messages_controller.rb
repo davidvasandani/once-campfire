@@ -52,7 +52,11 @@ class Native::MessagesController < Native::BaseController
     end
 
     def message_params
-      @message_params ||= params.require(:message).permit(:body, :client_message_id)
+      @message_params ||= params.require(:message).then do |message|
+        # JSON can put a string or a list where the object belongs.
+        raise ActionController::BadRequest, "message must be an object" unless message.is_a?(ActionController::Parameters)
+        message.permit(:body, :client_message_id)
+      end
     end
 
     def body_text

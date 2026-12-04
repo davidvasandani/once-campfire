@@ -55,6 +55,33 @@ class Native::AuthorizationTest < ActiveSupport::TestCase
     assert_equal 0, users(:david).sessions.count
   end
 
+  test "redeeming for a session spends the code and starts the session together" do
+    session = nil
+    assert_difference -> { users(:david).sessions.count }, +1 do
+      session = Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER, user_agent: "Campfire iOS")
+    end
+
+    assert_equal users(:david), session.user
+    assert_equal "Campfire iOS", session.user_agent
+    assert_nil Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
+  end
+
+  test "the session starts inside the transaction that spends the code" do
+    depth = nil
+    Session.any_instance.stubs(:save!).with { depth = Session.connection.open_transactions; true }.returns(true)
+
+    Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
+
+    assert_operator depth, :>=, 1
+    assert_equal 0, Native::Authorization.count
+  end
+
+  test "a session that can't start leaves nothing behind but the spent code" do
+    Session.any_instance.stubs(:save!).raises(ActiveRecord::RecordInvalid.new(Session.new))
+
+    assert_nil Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
+  end
+
   test "issuing sweeps expired codes" do
     travel 2.minutes
     Native::Authorization.issue(user: users(:jason), code_challenge: native_code_challenge)

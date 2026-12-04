@@ -35,6 +35,19 @@ class Native::Authorization < ApplicationRecord
       end
     end
 
+    # Spends the code and starts the session in one transaction, which holds the database's write lock from its
+    # start. A password change therefore lands wholly before, taking the authorization with it, or wholly after,
+    # ending the new session with the others. Returns the session, or nil.
+    def redeem_for_session(code:, code_verifier:, **session_attributes)
+      transaction do
+        if user = redeem(code: code, code_verifier: code_verifier)
+          user.sessions.create!(**session_attributes)
+        end
+      end
+    rescue ActiveRecord::RecordInvalid
+      nil
+    end
+
     def digest(code)
       Digest::SHA256.hexdigest(code)
     end

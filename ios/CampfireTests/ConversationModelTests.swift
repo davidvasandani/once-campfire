@@ -224,6 +224,61 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertTrue(messageRoutes.contains("GET /native/rooms/1/messages?after=3"))
     }
 
+    func testAFailedCatchUpIsRetriedBeforeLiveEventsMoveOn() async {
+        server.seed(1...3)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.seed(4...6)
+        server.failAfterPages = true
+        let second = await subscribe(1)
+        let catchUps = { self.messageRoutes.filter { $0 == "GET /native/rooms/1/messages?after=3" }.count }
+        // One when the room first went live, and now the one that fails.
+        await eventually("catch-up tried") { catchUps() == 2 }
+        XCTAssertEqual(ids, [1, 2, 3])
+
+        // The next live message doesn't hide the gap behind it.
+        server.failAfterPages = false
+        second.push(Cable.event("created", server.post(7)))
+
+        await eventually("gap filled") { ids == Array(1...7) }
+        XCTAssertEqual(catchUps(), 3)
+    }
+
+    func testALateAnswerDoesNotUndoALiveEdit() async {
+        let connection = await goLive()
+        // The edit is broadcast while the send's answer is still on its way.
+        server.duringSend = { message in
+            var edited = message
+            edited["body"] = ["plain_text": "edited meanwhile"]
+            edited["updated_at"] = Fixture.time(3000)
+            connection.push(Cable.event("updated", edited))
+        }
+        let before = http.requests.count
+
+        let sending = Task { _ = await model.send("original") }
+        await eventually("send started") { http.requests.count > before }
+        await sending.value
+        await eventually("settled") { model.messages.count == 1 && model.pending.isEmpty }
+        try? await Task.sleep(for: .milliseconds(30))
+
+        XCTAssertEqual(model.messages.map(\.body.plainText), ["edited meanwhile"])
+    }
+
+    func testALateAnswerDoesNotBringBackADeletedMessage() async {
+        let connection = await goLive()
+        server.duringSend = { message in
+            connection.push(Cable.event("removed", ["id": message["id"] as! Int, "room_id": 1]))
+        }
+
+        await model.send("deleted at once")
+        connection.push(Cable.event("created", Fixture.message(2000)))
+        await eventually("later event") { ids.contains(2000) }
+
+        XCTAssertEqual(ids, [2000])
+    }
+
     func testCatchUpClearsTheScreenWhenEverythingWasDeleted() async {
         server.seed(1...1)
         let first = await goLive()

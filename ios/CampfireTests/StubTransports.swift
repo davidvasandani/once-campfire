@@ -11,11 +11,11 @@ enum Fixture {
         String(format: "2026-12-04T10:%02d:%02d.000Z", second / 60, second % 60)
     }
 
-    static func message(_ id: Int, body: String? = nil, clientID: String? = nil, room: Int = 1, creator: String = "Ann") -> [String: Any] {
+    static func message(_ id: Int, body: String? = nil, clientID: String? = nil, room: Int = 1, creator: String = "Ann", editedAfter: Int = 0) -> [String: Any] {
         [
             "id": id, "client_message_id": clientID ?? "client-\(id)", "room_id": room,
             "body": ["plain_text": body ?? "message \(id)"], "attachment": NSNull(),
-            "created_at": time(id), "updated_at": time(id),
+            "created_at": time(id), "updated_at": time(id + editedAfter),
             "creator": ["id": creator == "Ann" ? 2 : 3, "name": creator],
         ]
     }
@@ -89,6 +89,9 @@ final class FakeServer: @unchecked Sendable {
     private var stored: [[String: Any]] = []
     private var nextID = 1000
     var failSends = false
+    /// Called while a send is being answered, before the answer goes out.
+    var duringSend: (([String: Any]) -> Void)?
+    var failAfterPages = false
     var override: StubHTTP.Reply?
 
     var messages: [[String: Any]] {
@@ -124,6 +127,7 @@ final class FakeServer: @unchecked Sendable {
                     return .json(["messages": Array(stored.filter { ($0["id"] as! Int) < before }.suffix(40))])
                 }
                 if let after = query.first(where: { $0.name == "after" })?.value.flatMap(Int.init) {
+                    if failAfterPages { return StubHTTP.Reply(status: 502) }
                     guard ids.contains(after) else { return .error("message_not_found", status: 404) }
                     return .json(["messages": Array(stored.filter { ($0["id"] as! Int) > after }.prefix(40))])
                 }
@@ -138,6 +142,7 @@ final class FakeServer: @unchecked Sendable {
                 nextID += 1
                 let message = Fixture.message(nextID, body: sent["body"] as? String, clientID: clientID)
                 stored.append(message)
+                duringSend?(message)
                 return .json(message, status: 201)
             default:
                 return .error("room_not_found", status: 404)

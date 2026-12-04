@@ -184,8 +184,11 @@ class Native::MessagesControllerTest < ActionDispatch::IntegrationTest
       assert_equal "invalid_message", response.parsed_body["error"]
     end
 
-    post native_room_messages_url(@room), params: {}, as: :json, headers: native_headers
-    assert_response :bad_request
+    [ {}, { message: "text" }, { message: [ "list" ] }, { message: 5 } ].each do |params|
+      post native_room_messages_url(@room), params: params, as: :json, headers: native_headers
+      assert_response :bad_request
+      assert_equal "invalid_request", response.parsed_body["error"]
+    end
   end
 
   test "create in a direct room delivers the bot's webhook" do

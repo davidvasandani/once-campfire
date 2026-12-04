@@ -8,14 +8,16 @@ class Native::SessionsController < Native::BaseController
 
   # Trades the code from the browser handoff, and the verifier only the app that started it holds, for a session.
   def create
-    if user = Native::Authorization.redeem(code: params.require(:code), code_verifier: params.require(:code_verifier))
-      Current.session = user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip)
-      render json: identity.merge(token: Current.session.token), status: :created
+    session = Native::Authorization.redeem_for_session \
+      code: params.require(:code), code_verifier: params.require(:code_verifier),
+      user_agent: request.user_agent, ip_address: request.remote_ip
+
+    if session
+      Current.session = session
+      render json: identity.merge(token: session.token), status: :created
     else
       render_error :invalid_grant, :unauthorized
     end
-  rescue ActiveRecord::RecordInvalid
-    render_error :invalid_grant, :unauthorized
   end
 
   # Ends this app's session only. The browser's is its own.
