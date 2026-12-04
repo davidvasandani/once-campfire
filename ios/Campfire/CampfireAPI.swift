@@ -101,12 +101,12 @@ struct CampfireAPI: Sendable {
     }
 
     /// Ends the session on the server. Succeeds when the server ended it,
-    /// or says in its own words that it was already gone. A refusal from in
-    /// front of the server (Cloudflare Access) proves neither, and throws.
+    /// or answers with its own 401 `unauthorized`, which says it was already
+    /// gone. Any other refusal proves neither, and throws.
     func signOut() async throws {
         do {
             _ = try await send("DELETE", "/native/session", body: nil, authorized: true, unauthorized: .sessionExpired)
-        } catch let refusal as Refusal where refusal.error == .sessionExpired && refusal.fromServer {
+        } catch let refusal as Refusal where refusal.status == 401 && refusal.code == "unauthorized" {
             return
         } catch let refusal as Refusal {
             throw refusal.error
@@ -221,15 +221,16 @@ struct CampfireAPI: Sendable {
         if (200..<300).contains(response.statusCode) { return data }
         throw Refusal(
             error: Self.error(status: response.statusCode, data: data, unauthorized: unauthorized),
-            fromServer: Self.serverCode(data) != nil
+            status: response.statusCode, code: Self.serverCode(data)
         )
     }
 
-    /// An error answer, and whether the server itself gave it (its answers
-    /// are JSON with an `error` code) or something in front of it did.
+    /// An error answer, with the status and the server's own `error` code
+    /// when it gave one. Something in front of the server gives none.
     private struct Refusal: Error {
         let error: APIError
-        let fromServer: Bool
+        let status: Int
+        let code: String?
     }
 
     private static func serverCode(_ data: Data) -> String? {

@@ -131,6 +131,9 @@ final class CampfireAPITests: XCTestCase {
         let denials = [
             StubHTTP.Reply(status: 302, headers: ["Location": "https://team.cloudflareaccess.com/cdn-cgi/access/login"]),
             StubHTTP.Reply(status: 403, body: Data("<html>Forbidden</html>".utf8)),
+            // A proxy's own JSON refusal is not the server's.
+            StubHTTP.Reply.error("forbidden", status: 401),
+            StubHTTP.Reply.error("unauthorized", status: 403),
             StubHTTP.Reply(status: 502),
         ]
         for reply in denials {

@@ -156,9 +156,14 @@ final class ConversationModel {
     }
 
     func loadOlder() async {
-        guard hasOlder, !isLoadingOlder, let oldest = messages.first else { return }
+        guard hasOlder, !isLoadingOlder else { return }
         isLoadingOlder = true
         defer { isLoadingOlder = false }
+        // Everything loaded was deleted, so there is nothing to page from.
+        guard let oldest = messages.first else {
+            await loadLatest()
+            return
+        }
 
         var anchorGone = false
         await perform {

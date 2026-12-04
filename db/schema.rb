@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_04_120000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_04_130000) do
   create_table "accounts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "custom_styles"
@@ -102,6 +102,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_04_120000) do
     t.datetime "updated_at", null: false
     t.index ["creator_id"], name: "index_messages_on_creator_id"
     t.index ["room_id", "created_at"], name: "index_messages_on_room_id_and_created_at"
+    t.index ["room_id", "creator_id", "client_message_id"], name: "index_messages_on_room_creator_and_client_message_id"
     t.index ["room_id", "updated_at"], name: "index_messages_on_room_id_and_updated_at"
     t.index ["room_id"], name: "index_messages_on_room_id"
   end

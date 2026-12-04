@@ -121,6 +121,21 @@ final class ConversationModelTests: XCTestCase {
         await eventually("gap filled") { ids == Array(1...6) }
     }
 
+    func testLoadingOlderWorksAfterEverythingLoadedWasDeleted() async {
+        server.seed(1...50)
+        let connection = await goLive()
+        for id in 11...50 {
+            server.remove(id)
+            connection.push(Cable.event("removed", ["id": id, "room_id": 1]))
+        }
+        await eventually("all removed") { ids.isEmpty }
+        XCTAssertTrue(model.hasOlder)
+
+        await model.loadOlder()
+
+        XCTAssertEqual(ids, Array(1...10))
+    }
+
     func testFirstLoadFailureCanBeRetried() async {
         server.seed(1...2)
         server.override = StubHTTP.Reply(status: 502)
