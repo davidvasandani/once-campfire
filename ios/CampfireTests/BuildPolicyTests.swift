@@ -35,6 +35,16 @@ final class BuildPolicyTests: XCTestCase {
         XCTAssertNil(info["CFBundleURLTypes"])
     }
 
+    /// App Store Connect refuses a build without an icon in the asset
+    /// catalog, named by this key.
+    func testAppIconIsDeclaredAndPresent() {
+        let icons = info["CFBundleIcons"] as? [String: Any]
+        let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+
+        XCTAssertEqual(primary?["CFBundleIconName"] as? String, "AppIcon")
+        XCTAssertFalse((primary?["CFBundleIconFiles"] as? [String] ?? []).isEmpty, "the asset catalog produced icon files")
+    }
+
     func testVersion() {
         XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.1")
     }
