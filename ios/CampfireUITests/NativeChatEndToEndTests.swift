@@ -11,9 +11,9 @@ import XCTest
 /// - `CAMPFIRE_E2E_BOT_URL`: a bot's messages URL for that room
 ///   (`…/rooms/<id>/<bot key>/messages`), standing in for a second client.
 /// - `CAMPFIRE_E2E_CATCH_UP=1` (optional): after the exchange the test sends
-///   `restart the server now` and waits for three messages, `catch-up 1` to
-///   `catch-up 3`, that whoever runs the test posts after restarting the
-///   server. Each must show exactly once.
+///   `restart the server now <stamp>` and waits for three messages,
+///   `catch-up <stamp> 1` to `catch-up <stamp> 3`, that whoever runs the
+///   test adds while the server is stopped. Each must show exactly once.
 @MainActor
 final class NativeChatEndToEndTests: XCTestCase {
     private var app: XCUIApplication!
@@ -117,14 +117,14 @@ final class NativeChatEndToEndTests: XCTestCase {
         // 7. Optional: the server restarts and the app catches up.
         if ProcessInfo.processInfo.environment["CAMPFIRE_E2E_CATCH_UP"] == "1" {
             composer.tap()
-            composer.typeText("restart the server now")
+            composer.typeText("restart the server now \(stamp)")
             app.buttons["composer.send"].tap()
             for number in 1...3 {
-                let missed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "catch-up \(number)"))
+                let missed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "catch-up \(stamp) \(number)"))
                 XCTAssertTrue(missed.firstMatch.waitForExistence(timeout: 120), "catch-up \(number) arrived after reconnecting")
             }
             for number in 1...3 {
-                XCTAssertEqual(shown("catch-up \(number)"), 1, "catch-up \(number) shows once")
+                XCTAssertEqual(shown("catch-up \(stamp) \(number)"), 1, "catch-up \(number) shows once")
             }
             attach("after-catch-up")
         }

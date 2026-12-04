@@ -124,9 +124,9 @@ xcodebuild … -only-testing:CampfireUITests/NativeChatEndToEndTests test-withou
 For a server on a private certificate authority, trust it in the simulator
 first: `xcrun simctl keychain $DEV add-root-cert root.crt`. With
 `TEST_RUNNER_CAMPFIRE_E2E_CATCH_UP=1` the test also sends
-`restart the server now` and waits for three messages, `catch-up 1` to
-`catch-up 3`, which you add while the server is stopped; each must show once
-after the app reconnects. It cannot pass Cloudflare Access, which needs a
+`restart the server now <stamp>` and waits for three messages,
+`catch-up <stamp> 1` to `catch-up <stamp> 3`, which you add while the server
+is stopped; each must show once after the app reconnects. It cannot pass Cloudflare Access, which needs a
 person's sign-in.
 
 This directory is not used by the Rails app or its CI, and `.dockerignore`
