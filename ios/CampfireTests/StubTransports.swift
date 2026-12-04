@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import Campfire
@@ -302,5 +303,20 @@ enum Cable {
         )
         client.backoff = { _ in .milliseconds(1) }
         return client
+    }
+}
+
+/// What the server does to an Access token (`Native::SealedBox`), for tests
+/// that play the server.
+enum TestSealer {
+    static func seal(_ plaintext: String, to recipient: String, context: String) -> String {
+        let recipientKey = try! Curve25519.KeyAgreement.PublicKey(rawRepresentation: PKCE.data(base64URL: recipient)!)
+        let sender = Curve25519.KeyAgreement.PrivateKey()
+        let key = try! sender.sharedSecretFromKeyAgreement(with: recipientKey).hkdfDerivedSymmetricKey(
+            using: SHA256.self, salt: sender.publicKey.rawRepresentation + recipientKey.rawRepresentation,
+            sharedInfo: SealedBox.info, outputByteCount: 32
+        )
+        let sealed = try! AES.GCM.seal(Data(plaintext.utf8), using: key, authenticating: Data(context.utf8))
+        return PKCE.base64URL(sender.publicKey.rawRepresentation + sealed.combined!)
     }
 }

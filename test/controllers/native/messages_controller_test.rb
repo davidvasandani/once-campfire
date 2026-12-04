@@ -176,6 +176,17 @@ class Native::MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_operator existing_checked_in_transaction, :>=, 1
   end
 
+  test "a message that's saved is answered as saved even when telling the room fails" do
+    Message.any_instance.stubs(:broadcast_create).raises(Redis::CannotConnectError)
+
+    assert_difference -> { Message.count }, +1 do
+      post native_room_messages_url(@room), params: { message: { body: "saved anyway", client_message_id: @client_message_id } }, as: :json, headers: native_headers
+    end
+
+    assert_response :created
+    assert_equal "saved anyway", response.parsed_body["body"]["plain_text"]
+  end
+
   test "another member's client_message_id isn't theirs to reuse" do
     post native_room_messages_url(@room), params: { message: { body: "mine", client_message_id: @client_message_id } }, as: :json, headers: native_headers
 

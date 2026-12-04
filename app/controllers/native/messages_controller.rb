@@ -25,10 +25,7 @@ class Native::MessagesController < Native::BaseController
       end
     end
 
-    if created
-      message.broadcast_create(html: render_message_html(message))
-      deliver_webhooks_to_bots(message)
-    end
+    deliver(message) if created
 
     render json: Native::Serializer.message(message), status: created ? :created : :ok
   end
@@ -90,6 +87,17 @@ class Native::MessagesController < Native::BaseController
     # nothing in it read as markup.
     def body_html
       ERB::Util.html_escape(body_text).gsub(/\r\n?|\n/, "<br>")
+    end
+
+    # The message is saved by now, and that's what the app is told. If telling everyone else fails, the answer is
+    # still the message: an error would have the app send it again, and the retry finds it already made and has
+    # nothing to deliver. Clients that missed the broadcast get the message when they next load or catch up.
+    def deliver(message)
+      message.broadcast_create(html: render_message_html(message))
+      deliver_webhooks_to_bots(message)
+    rescue => error
+      Rails.logger.error "Could not deliver native message #{message.id}: #{error.class}"
+      Sentry.capture_exception(error) if defined?(Sentry)
     end
 
     # The same markup the web controller broadcasts to the room's browsers.

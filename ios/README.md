@@ -21,7 +21,10 @@ of your rooms, each room's messages, and a composer. The server needs the
   there as they do in Safari; if you are already signed in you only tap
   **Allow**. The server then hands the app a single-use code on the
   `campfire://native-authorization` callback, and the app trades it, with a
-  PKCE verifier only it holds, for a session of its own. Closing the browser
+  PKCE verifier only it holds, for a session of its own. Behind Cloudflare
+  Access the callback also carries the person's Access token, encrypted to
+  a key the app made for that one sign-in (X25519, HKDF-SHA256, AES-256-GCM),
+  so the token itself never appears in a URL. Closing the browser
   returns to the signed-out screen with nothing changed.
 - **Rooms**: the rooms you belong to, shared rooms by name and then direct
   messages, with an unread dot. Pull to refresh.

@@ -175,7 +175,7 @@ final class AppModel {
         guard state == .signingIn(origin) else { return }
 
         let grant: SignInGrant
-        switch SignInHandoff.grant(from: callback, expectedState: request.state) {
+        switch SignInHandoff.grant(from: callback, for: request) {
         case .success(let value): grant = value
         case .failure(.denied): return finishSignIn(origin, nil)
         case .failure(.invalid): return finishSignIn(origin, .signInFailed)

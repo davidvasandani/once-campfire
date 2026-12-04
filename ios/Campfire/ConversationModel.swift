@@ -53,6 +53,9 @@ final class ConversationModel {
     /// Edits to messages not loaded yet, newest per message, for when a
     /// page that holds an older copy arrives.
     private var unloadedEdits: [Int: Message] = [:]
+    /// Messages that arrived live while a whole-room reload was on its way.
+    /// The reload's snapshot may predate them, and nothing replays them.
+    private var arrivedDuringReload: [Message]?
     private var isCatchingUp = false
     private var retry: Task<Void, Never>?
     /// How long after a failed catch-up to try again.
@@ -86,6 +89,7 @@ final class ConversationModel {
                 await catchUp()
             case .room(.created(let message)):
                 upsert([message])
+                arrivedDuringReload?.append(message)
                 // An earlier catch-up failed. Try again rather than trust
                 // that nothing is missing behind this message.
                 if !caughtUp { await catchUp() }
@@ -123,12 +127,17 @@ final class ConversationModel {
     @discardableResult
     func loadLatest() async -> Bool {
         var loaded = false
+        let outermost = arrivedDuringReload == nil
+        if outermost { arrivedDuringReload = [] }
+        defer { if outermost { arrivedDuringReload = nil } }
+
         await perform {
             let page = try await api.messages(roomID: room.id)
+            let live = arrivedDuringReload ?? []
             byID = [:]
             syncedThrough = page.last?.id
             hasOlder = page.count >= CampfireAPI.pageSize
-            upsert(page)
+            upsert(page + live)
             // Also when the page is empty: what was shown is gone.
             publish()
             phase = .loaded

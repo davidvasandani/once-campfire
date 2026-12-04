@@ -9,6 +9,7 @@
     <%= form_with url: native_authorization_url, class: "flex flex-column gap", data: { turbo: false } do |form| %>
       <%= form.hidden_field :code_challenge, value: @code_challenge %>
       <%= form.hidden_field :state, value: @state %>
+      <%= form.hidden_field :access_key, value: @access_key if @access_key %>
 
       <%# A fieldset is as wide as its longest line unless told otherwise, which runs off a phone. %>
       <fieldset class="flex flex-column gap center-block upad" style="min-inline-size: 0; max-inline-size: 100%;">

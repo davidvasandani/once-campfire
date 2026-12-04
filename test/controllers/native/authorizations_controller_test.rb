@@ -84,29 +84,63 @@ class Native::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, Native::Authorization.count
   end
 
-  test "the Access token the browser came through goes back with the code" do
+  test "the Access token the browser came through goes back sealed to the app's key" do
     sign_in :david
-    post native_authorization_url, params: @params, headers: { "Cf-Access-Jwt-Assertion" => ACCESS_TOKEN }
+    key = OpenSSL::PKey.generate_key("X25519")
+    params = @params.merge(access_key: Base64.urlsafe_encode64(key.raw_public_key, padding: false))
 
-    assert_equal ACCESS_TOKEN, Rack::Utils.parse_query(URI(response.location).query)["access_token"]
+    get new_native_authorization_url(params)
+    assert_select "input[name=access_key][value=?]", params[:access_key]
+
+    post native_authorization_url, params: params, headers: { "Cf-Access-Jwt-Assertion" => ACCESS_TOKEN }
+
+    query = Rack::Utils.parse_query(URI(response.location).query)
+    assert_equal %w[ access_token_box code state ], query.keys.sort
+    assert_not_includes response.location, ACCESS_TOKEN
+    assert_equal ACCESS_TOKEN, open_box(query["access_token_box"], key, context: STATE)
+    assert_raises(OpenSSL::Cipher::CipherError) { open_box(query["access_token_box"], key, context: "another-state-0123456789") }
   end
 
   test "the Access cookie stands in for the header" do
     sign_in :david
+    key = OpenSSL::PKey.generate_key("X25519")
     cookies["CF_Authorization"] = ACCESS_TOKEN
-    post native_authorization_url, params: @params
+    post native_authorization_url, params: @params.merge(access_key: Base64.urlsafe_encode64(key.raw_public_key, padding: false))
 
-    assert_equal ACCESS_TOKEN, Rack::Utils.parse_query(URI(response.location).query)["access_token"]
+    box = Rack::Utils.parse_query(URI(response.location).query)["access_token_box"]
+    assert_equal ACCESS_TOKEN, open_box(box, key, context: STATE)
+  end
+
+  test "the Access token never goes back unsealed" do
+    sign_in :david
+
+    [ {}, { access_key: "short" }, { access_key: "!" * 43 } ].each do |extra|
+      post native_authorization_url, params: @params.merge(extra), headers: { "Cf-Access-Jwt-Assertion" => ACCESS_TOKEN }
+
+      assert_response :see_other
+      assert_equal %w[ code state ], Rack::Utils.parse_query(URI(response.location).query).keys.sort
+      assert_not_includes response.location, ACCESS_TOKEN
+    end
   end
 
   test "something that isn't shaped like an Access token is left out" do
     sign_in :david
+    key = Base64.urlsafe_encode64(OpenSSL::PKey.generate_key("X25519").raw_public_key, padding: false)
 
     [ "not a token", "a.b", "a.b.c\r\nSet-Cookie: x=1", "a." + "b" * 5000 + ".c" ].each do |token|
-      post native_authorization_url, params: @params, headers: { "Cf-Access-Jwt-Assertion" => token }
+      post native_authorization_url, params: @params.merge(access_key: key), headers: { "Cf-Access-Jwt-Assertion" => token }
 
       assert_not_includes response.location, "access_token"
     end
+  end
+
+  test "a box sealed earlier still opens, as the app's own tests open it" do
+    # The app's test suite opens this same box with this same key (SignInHandoffTests), which holds the two
+    # implementations to each other.
+    key = OpenSSL::PKey.new_raw_private_key("X25519", "private-key-for-the-box-tests-01".b)
+    box = "y9ecGjbl_Sx55UNjzDr8qyHpV6D1YAyPhz63Gbd4lC7jSwT26p4EOHrmLxtjsV6wvLRV2411nIAagBDjjs1UdTFRLdXLUp-Ck8fGm-NHpNylkvCNDbM7ETRGL0aBuA"
+
+    assert_equal ACCESS_TOKEN, open_box(box, key, context: STATE)
   end
 
   test "the redirect to the app is kept out of the log" do
@@ -114,6 +148,19 @@ class Native::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def open_box(box, key, context:)
+      raw = Base64.urlsafe_decode64(box)
+      sender = OpenSSL::PKey.new_raw_public_key("X25519", raw[0, 32])
+      secret = OpenSSL::KDF.hkdf key.derive(sender), salt: raw[0, 32] + key.raw_public_key, info: "campfire native access token", length: 32, hash: "SHA256"
+
+      cipher = OpenSSL::Cipher.new("aes-256-gcm").decrypt
+      cipher.key = secret
+      cipher.iv = raw[32, 12]
+      cipher.auth_tag = raw[-16, 16]
+      cipher.auth_data = context
+      cipher.update(raw[44...-16]) + cipher.final
+    end
+
     def with_forgery_protection
       original = ActionController::Base.allow_forgery_protection
       ActionController::Base.allow_forgery_protection = true

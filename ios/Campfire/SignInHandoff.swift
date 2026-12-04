@@ -2,11 +2,16 @@ import Foundation
 
 /// The browser half of signing in (`contracts/handoff.md`). The app opens
 /// the server's authorization page in the system browser and gets back a
-/// single-use code on its own URL scheme.
+/// single-use code on its own URL scheme, with the person's Cloudflare
+/// Access token sealed to a key made for the one sign-in when the server is
+/// behind Access.
 struct SignInRequest: Equatable, Sendable {
     let url: URL
     let verifier: String
     let state: String
+    /// The private half of the key the server seals the Access token to.
+    /// It lives for this sign-in only and is never stored.
+    let accessKey: Data
 }
 
 struct SignInGrant: Equatable, Sendable {
@@ -30,7 +35,8 @@ enum SignInHandoff {
         origin: ServerOrigin,
         deviceName: String,
         verifier: String = PKCE.makeVerifier(),
-        state: String = PKCE.makeState()
+        state: String = PKCE.makeState(),
+        accessKey: Data = SealedBox.makeKey()
     ) -> SignInRequest {
         var components = URLComponents(url: origin.url, resolvingAgainstBaseURL: false) ?? URLComponents()
         components.path = "/native/authorization/new"
@@ -38,14 +44,16 @@ enum SignInHandoff {
             URLQueryItem(name: "code_challenge", value: PKCE.challenge(for: verifier)),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "device_name", value: deviceName),
+            URLQueryItem(name: "access_key", value: SealedBox.publicKey(for: accessKey)),
         ]
         // An origin always forms a URL; the fallback is never reached.
-        return SignInRequest(url: components.url ?? origin.url, verifier: verifier, state: state)
+        return SignInRequest(url: components.url ?? origin.url, verifier: verifier, state: state, accessKey: accessKey)
     }
 
     /// Accepts only `campfire://native-authorization` with the state this
     /// app sent. Anything else is refused, whatever it carries.
-    static func grant(from callback: URL, expectedState: String) -> Result<SignInGrant, HandoffError> {
+    static func grant(from callback: URL, for request: SignInRequest) -> Result<SignInGrant, HandoffError> {
+        let expectedState = request.state
         guard let components = URLComponents(url: callback, resolvingAgainstBaseURL: false),
               components.scheme == callbackScheme,
               components.host == callbackHost,
@@ -63,9 +71,13 @@ enum SignInHandoff {
         if values["error"] != nil { return .failure(.denied) }
         guard let code = values["code"], matches(code, codeCharacters, 20...128) else { return .failure(.invalid) }
 
+        // The Access token comes sealed to this request's key, and never
+        // in the clear: a bare one is not something this app's server sends.
+        guard values["access_token"] == nil else { return .failure(.invalid) }
         var accessToken: String?
-        if let token = values["access_token"] {
-            guard isAccessToken(token) else { return .failure(.invalid) }
+        if let box = values["access_token_box"] {
+            guard let token = SealedBox.open(box, with: request.accessKey, context: request.state),
+                  isAccessToken(token) else { return .failure(.invalid) }
             accessToken = token
         }
         return .success(SignInGrant(code: code, accessToken: accessToken))

@@ -360,6 +360,29 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(ids, Array(1...51))
     }
 
+    func testAMessageArrivingWhileTheRoomReloadsIsKept() async {
+        server.seed(1...50)
+        let connection = await goLive()
+        server.remove(11)
+        // The reload's snapshot is taken, and then a message arrives live
+        // before the answer reaches the app.
+        http.handle { [server] request in
+            let reply = try server!.reply(to: request)
+            if request.route == "GET /native/rooms/1/messages" {
+                connection.push(Cable.event("created", Fixture.message(51)))
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            return reply
+        }
+
+        await model.loadOlder()
+        await eventually("live message kept") { ids.last == 51 }
+        try? await Task.sleep(for: .milliseconds(30))
+
+        XCTAssertEqual(ids.last, 51)
+        XCTAssertFalse(ids.contains(11))
+    }
+
     func testALateAnswerDoesNotUndoALiveEdit() async {
         let connection = await goLive()
         // The edit is broadcast while the send's answer is still on its way.

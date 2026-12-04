@@ -51,12 +51,18 @@ final class AppModelTests: XCTestCase {
         }
     }
 
-    /// The browser, with the person choosing Allow.
+    /// The browser, with the person choosing Allow. Behind Access, the
+    /// server seals the token to the key the app sent.
     private func allow(accessToken: String? = nil) {
         authenticator.answer = { [code] url in
-            let state = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "state" }!.value!
-            let access = accessToken.map { "&access_token=\($0)" } ?? ""
-            return URL(string: "campfire://native-authorization?code=\(code)&state=\(state)\(access)")!
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+            let state = query.first { $0.name == "state" }!.value!
+            var callback = "campfire://native-authorization?code=\(code)&state=\(state)"
+            if let accessToken {
+                let key = query.first { $0.name == "access_key" }!.value!
+                callback += "&access_token_box=\(TestSealer.seal(accessToken, to: key, context: state))"
+            }
+            return URL(string: callback)!
         }
     }
 
