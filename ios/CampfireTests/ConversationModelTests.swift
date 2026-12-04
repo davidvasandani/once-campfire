@@ -429,6 +429,23 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .loaded)
     }
 
+    /// With the last fetched message deleted and more than a page posted
+    /// since, starting over would show only the newest page and lose the
+    /// rest. Catch-up pages from the message before it instead.
+    func testCatchUpSurvivesItsAnchorBeingDeletedAcrossManyPages() async {
+        server.seed(1...3)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(3)
+        server.seed(4...60)
+        _ = await subscribe(1)
+
+        await eventually("everything fetched") { ids == [1, 2] + Array(4...60) }
+        XCTAssertTrue(messageRoutes.contains("GET /native/rooms/1/messages?after=2"))
+    }
+
     func testCatchUpStartsOverWhenTheNewestMessageWasDeleted() async {
         server.seed(1...3)
         let first = await goLive()

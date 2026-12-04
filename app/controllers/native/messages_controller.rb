@@ -71,10 +71,15 @@ class Native::MessagesController < Native::BaseController
       message_params[:client_message_id].presence
     end
 
-    # JSON can carry a number or a boolean where the text belongs.
+    # JSON can carry a number, a boolean or a list where the text belongs. A client_message_id that was sent has to
+    # be usable: treating a malformed one as absent would post under a made-up id, and a retry would post again.
     def valid_message?
-      message_params[:body].is_a?(String) && body_text.present? && body_text.length <= MAX_BODY_LENGTH &&
-        (client_message_id.nil? || (client_message_id.is_a?(String) && client_message_id.match?(CLIENT_MESSAGE_ID_FORMAT)))
+      message_params[:body].is_a?(String) && body_text.present? && body_text.length <= MAX_BODY_LENGTH && valid_client_message_id?
+    end
+
+    def valid_client_message_id?
+      sent = params[:message][:client_message_id]
+      sent.nil? || (sent.is_a?(String) && sent.match?(CLIENT_MESSAGE_ID_FORMAT))
     end
 
     def existing_message

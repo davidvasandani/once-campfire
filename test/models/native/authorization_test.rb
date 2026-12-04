@@ -68,7 +68,7 @@ class Native::AuthorizationTest < ActiveSupport::TestCase
 
   test "the session starts inside the transaction that spends the code" do
     depth = nil
-    Session.any_instance.stubs(:save!).with { depth = Session.connection.open_transactions; true }.returns(true)
+    Session.any_instance.stubs(:save).with { depth = Session.connection.open_transactions; true }.returns(true)
 
     Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
 
@@ -77,9 +77,12 @@ class Native::AuthorizationTest < ActiveSupport::TestCase
   end
 
   test "a session that can't start leaves nothing behind but the spent code" do
-    Session.any_instance.stubs(:save!).raises(ActiveRecord::RecordInvalid.new(Session.new))
+    Session.any_instance.stubs(:valid?).returns(false)
 
-    assert_nil Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
+    assert_no_difference -> { Session.count } do
+      assert_nil Native::Authorization.redeem_for_session(code: @code, code_verifier: NATIVE_CODE_VERIFIER)
+    end
+    assert_equal 0, Native::Authorization.count, "the code is spent all the same"
   end
 
   test "nothing is issued for a browser session that has ended" do

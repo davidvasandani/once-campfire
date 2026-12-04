@@ -67,9 +67,15 @@ class Native::AuthorizationsControllerTest < ActionDispatch::IntegrationTest
     sign_in :david
     Native::Authorization.stubs(:issue).returns(nil)
 
-    post native_authorization_url, params: @params
-
+    post native_authorization_url, params: @params.merge(device_name: "iPhone")
     assert_redirected_to new_session_url
+
+    # Signing in again leads back to the question, not to the form's address.
+    Native::Authorization.unstub(:issue)
+    post session_url, params: { email_address: users(:david).email_address, password: "secret123456" }
+    assert_redirected_to new_native_authorization_url(@params.merge(device_name: "iPhone"))
+    follow_redirect!
+    assert_select "button", "Allow"
   end
 
   test "create requires the form's CSRF token" do

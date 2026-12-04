@@ -198,7 +198,9 @@ class Native::MessagesControllerTest < ActionDispatch::IntegrationTest
 
   test "create refuses an empty or oversized body and a malformed client_message_id" do
     [ { body: "" }, { body: "   " }, { body: "x" * 10_001 }, { body: 12345 }, { body: "ok", client_message_id: "bad id!" },
-      { body: "ok", client_message_id: 1234567890 }, { body: "ok", client_message_id: true } ].each do |message|
+      { body: "ok", client_message_id: 1234567890 }, { body: "ok", client_message_id: true }, { body: "ok", client_message_id: false },
+      { body: "ok", client_message_id: "" }, { body: "ok", client_message_id: [ "5b0c1d2e-0000-4000-8000-000000000001" ] },
+      { body: "ok", client_message_id: { id: "5b0c1d2e-0000-4000-8000-000000000001" } } ].each do |message|
       assert_no_difference -> { Message.count } do
         post native_room_messages_url(@room), params: { message: message }, as: :json, headers: native_headers
       end

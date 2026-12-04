@@ -242,8 +242,19 @@ final class ConversationModel {
                 if error == .messageNotFound { anchorGone = true } else { failed = true }
             }
 
-            // The message paged from was deleted meanwhile. Start over.
-            if anchorGone { return await loadLatest() }
+            if anchorGone {
+                // The message paged from was deleted meanwhile. Page from
+                // the one before it instead; with none left, start over.
+                removed.insert(anchor)
+                byID[anchor] = nil
+                publish()
+                guard let earlier = messages.last(where: { $0.id < anchor })?.id ?? messages.last?.id else {
+                    return await loadLatest()
+                }
+                anchor = earlier
+                syncedThrough = earlier
+                continue
+            }
             if failed || accessLost { return false }
 
             upsert(page)

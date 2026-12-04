@@ -49,11 +49,10 @@ class Native::Authorization < ApplicationRecord
     def redeem_for_session(code:, code_verifier:, **session_attributes)
       transaction do
         if user = redeem(code: code, code_verifier: code_verifier)
-          user.sessions.create!(**session_attributes)
+          # Refused inside the transaction, so that the code stays spent.
+          user.sessions.create(**session_attributes).then { |session| session if session.persisted? }
         end
       end
-    rescue ActiveRecord::RecordInvalid
-      nil
     end
 
     def digest(code)

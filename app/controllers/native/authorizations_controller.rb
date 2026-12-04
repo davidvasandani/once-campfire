@@ -25,8 +25,10 @@ class Native::AuthorizationsController < ApplicationController
     if code = Native::Authorization.issue(session: Current.session, code_challenge: code_challenge)
       redirect_to callback_url(code: code, state: state, access_token_box: sealed_access_token), allow_other_host: true, status: :see_other
     else
-      # Signed out, or the password changed, while the page was open.
-      request_authentication
+      # Signed out, or the password changed, while the page was open. After signing in again they're asked afresh.
+      session[:return_to_after_authenticating] = new_native_authorization_url(
+        { code_challenge: code_challenge, state: state, device_name: device_name, access_key: access_key }.compact)
+      redirect_to new_session_url
     end
   end
 
