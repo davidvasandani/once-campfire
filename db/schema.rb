@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_01_150000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_04_120000) do
   create_table "accounts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "custom_styles"
@@ -106,6 +106,16 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_01_150000) do
     t.index ["room_id"], name: "index_messages_on_room_id"
   end
 
+  create_table "native_authorizations", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "code_digest", null: false
+    t.string "code_challenge", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["code_digest"], name: "index_native_authorizations_on_code_digest", unique: true
+    t.index ["user_id"], name: "index_native_authorizations_on_user_id"
+  end
+
   create_table "push_subscriptions", force: :cascade do |t|
     t.string "auth_key"
     t.datetime "created_at", null: false
@@ -175,6 +185,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_01_150000) do
   add_foreign_key "boosts", "messages"
   add_foreign_key "messages", "rooms"
   add_foreign_key "messages", "users", column: "creator_id"
+  add_foreign_key "native_authorizations", "users"
   add_foreign_key "push_subscriptions", "users"
   add_foreign_key "searches", "users"
   add_foreign_key "sessions", "users"
@@ -184,4 +195,3 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_01_150000) do
   # Note that virtual tables may not work with other database engines. Be careful if changing database.
   create_virtual_table "message_search_index", "fts5", ["body", "tokenize=porter"]
 end
-

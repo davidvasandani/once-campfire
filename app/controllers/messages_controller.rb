@@ -46,6 +46,7 @@ class MessagesController < ApplicationController
     @message.update!(message_params)
 
     @message.broadcast_replace_to @room, :messages, target: [ @message, :presentation ], partial: "messages/presentation", attributes: { maintain_scroll: true }
+    @message.broadcast_native_update
 
     respond_to do |format|
       format.html { redirect_to room_message_url(@room, @message) }

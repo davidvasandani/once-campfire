@@ -1,6 +1,6 @@
 module ApplicationCable
   class Connection < ActionCable::Connection::Base
-    include Authentication::SessionLookup
+    include Authentication::SessionLookup, Authentication::BearerLookup
 
     SESSION_CHECK_INTERVAL = 1.minute
 
@@ -22,7 +22,8 @@ module ApplicationCable
 
     private
       def find_verified_user
-        if @verified_session = find_session_by_cookie
+        # A browser has the cookie. A native app has no cookie jar to speak of, and names its session directly.
+        if @verified_session = find_session_by_cookie || find_session_by_bearer
           @verified_session.user
         else
           reject_unauthorized_connection

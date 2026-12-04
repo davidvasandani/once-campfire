@@ -13,6 +13,7 @@ class User < ApplicationRecord
   has_many :searches, dependent: :delete_all
 
   has_many :sessions, dependent: :destroy
+  has_many :native_authorizations, class_name: "Native::Authorization", dependent: :delete_all
   has_many :bans, dependent: :destroy
 
   enum :status, %i[ active deactivated banned ], default: :active

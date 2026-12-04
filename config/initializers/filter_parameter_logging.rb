@@ -4,5 +4,9 @@
 # sensitive information. See the ActiveSupport::ParameterFilter documentation for supported
 # notations and behaviors.
 Rails.application.config.filter_parameters += [
-  :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc, :endpoint, "message.body"
+  :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc, :endpoint, "message.body",
+  :code, :state
 ]
+
+# The redirect that hands a native app its sign-in code carries the code, and may carry an access token.
+Rails.application.config.filter_redirect += [ /\Acampfire:/ ]

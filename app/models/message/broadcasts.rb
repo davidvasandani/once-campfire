@@ -2,10 +2,17 @@ module Message::Broadcasts
   def broadcast_create(html: nil)
     broadcast_append_to room, :messages, target: [ room, :messages ], **(html ? { html: html } : {})
     broadcast_unread_room_later
+    broadcast_native_event :created
   end
 
   def broadcast_remove
     broadcast_remove_to room, :messages
+    broadcast_native_event :removed
+  end
+
+  # The browsers' copy is replaced by the controller that made the change.
+  def broadcast_native_update
+    broadcast_native_event :updated
   end
 
   # Fanned out to the room's members rather than published on one global stream, so
@@ -21,6 +28,12 @@ module Message::Broadcasts
   end
 
   private
+    # The same change the room's browsers get as HTML, as data for the native apps.
+    def broadcast_native_event(event)
+      payload = event == :removed ? Native::Serializer.removed_message(self) : Native::Serializer.message(self)
+      NativeRoomChannel.broadcast_to room, { event: event, message: payload }
+    end
+
     # The fanout is one publish per member, which in a big room takes far longer than the
     # rest of posting a message, so it runs in a job rather than while the poster waits.
     def broadcast_unread_room_later

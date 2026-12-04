@@ -1,0 +1,52 @@
+# A signed-in person's consent, in the browser, for one app to get a session of its own. The app sends a challenge
+# along with the request, and is handed a code through the browser. Only whoever holds the verifier behind that
+# challenge can turn the code into a session, so a code that leaks from the redirect is no use by itself (RFC 7636).
+#
+# The code works once and for a minute. Only its digest is stored.
+class Native::Authorization < ApplicationRecord
+  EXPIRES_IN = 1.minute
+
+  CODE_CHALLENGE_FORMAT = /\A[A-Za-z0-9_-]{43}\z/
+  CODE_VERIFIER_FORMAT  = /\A[A-Za-z0-9._~-]{43,128}\z/
+
+  belongs_to :user
+
+  validates :code_challenge, format: { with: CODE_CHALLENGE_FORMAT }
+
+  scope :expired, -> { where(expires_at: ..Time.current) }
+
+  class << self
+    # Returns the code, which exists nowhere else.
+    def issue(user:, code_challenge:)
+      expired.delete_all
+
+      SecureRandom.urlsafe_base64(32).tap do |code|
+        create! user: user, code_challenge: code_challenge, code_digest: digest(code), expires_at: EXPIRES_IN.from_now
+      end
+    end
+
+    # The user who consented, or nil. The code is spent by the attempt, whether or not the verifier matches, so one
+    # that was seen can't be tried against a second verifier.
+    def redeem(code:, code_verifier:)
+      authorization = find_by(code_digest: digest(code.to_s))
+
+      if authorization && where(id: authorization.id).delete_all == 1
+        authorization.user if authorization.redeemable_with?(code_verifier.to_s)
+      end
+    end
+
+    def digest(code)
+      Digest::SHA256.hexdigest(code)
+    end
+  end
+
+  def redeemable_with?(code_verifier)
+    expires_at.future? && user.active? && code_verifier.match?(CODE_VERIFIER_FORMAT) &&
+      ActiveSupport::SecurityUtils.secure_compare(challenge_for(code_verifier), code_challenge)
+  end
+
+  private
+    def challenge_for(code_verifier)
+      Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false)
+    end
+end
