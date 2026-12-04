@@ -10,10 +10,11 @@
       <%= form.hidden_field :code_challenge, value: @code_challenge %>
       <%= form.hidden_field :state, value: @state %>
 
-      <fieldset class="flex flex-column gap center-block upad">
+      <%# A fieldset is as wide as its longest line unless told otherwise, which runs off a phone. %>
+      <fieldset class="flex flex-column gap center-block upad" style="min-inline-size: 0; max-inline-size: 100%;">
         <legend class="txt-large txt-align-center"><strong><%= Current.account.name %></strong></legend>
 
-        <p class="margin-none">
+        <p class="margin-none" style="overflow-wrap: anywhere;">
           Sign in to the Campfire app<% if @device_name %> on <strong><%= @device_name %></strong><% end %>
           as <strong><%= Current.user.name %></strong>?
         </p>

@@ -19,6 +19,11 @@ final class NativeChatEndToEndTests: XCTestCase {
     private var app: XCUIApplication!
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
     private func setting(_ name: String) throws -> String {
         let value = ProcessInfo.processInfo.environment[name] ?? ""
         try XCTSkipIf(value.isEmpty, "\(name) is not set; the end-to-end test did not run")
@@ -31,7 +36,6 @@ final class NativeChatEndToEndTests: XCTestCase {
         let password = try setting("CAMPFIRE_E2E_PASSWORD")
         let roomName = try setting("CAMPFIRE_E2E_ROOM")
         let botURL = try XCTUnwrap(URL(string: try setting("CAMPFIRE_E2E_BOT_URL")))
-        continueAfterFailure = false
         let stamp = String(UUID().uuidString.prefix(8))
 
         // 1. Choose the server. Sign-in opens in the system browser.
@@ -43,6 +47,14 @@ final class NativeChatEndToEndTests: XCTestCase {
         field.tap()
         field.typeText(origin)
         app.buttons["prompt.connect"].tap()
+        // A session left in Keychain by an earlier run is restored at once.
+        // Sign it out, so this run goes through the browser.
+        if app.buttons["rooms.account"].waitForExistence(timeout: 8) {
+            app.buttons["rooms.account"].tap()
+            app.buttons["account.signOut"].tap()
+            XCTAssertTrue(app.buttons["signedOut.signIn"].waitForExistence(timeout: 10))
+            app.buttons["signedOut.signIn"].tap()
+        }
         allowBrowserSignIn()
 
         // 2. Cancel once: the native signed-out screen is usable.
@@ -65,6 +77,9 @@ final class NativeChatEndToEndTests: XCTestCase {
             let passwordField = web.secureTextFields.firstMatch
             passwordField.tap()
             passwordField.typeText(password + "\n")
+            // Safari offers to save the password, over the page.
+            let notNow = app.buttons["Not Now"]
+            if notNow.waitForExistence(timeout: 5) { notNow.tap() }
         }
         let allow = web.buttons["Allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 20), "the server asks before giving the app a session")
@@ -95,8 +110,8 @@ final class NativeChatEndToEndTests: XCTestCase {
         try await botPost(botURL, reply)
         let received = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", reply))
         XCTAssertTrue(received.firstMatch.waitForExistence(timeout: 10), "the reply arrived live")
-        XCTAssertEqual(sent.count, 1, "the sent message shows once")
-        XCTAssertEqual(received.count, 1, "the reply shows once")
+        XCTAssertEqual(shown(outgoing), 1, "the sent message shows once")
+        XCTAssertEqual(shown(reply), 1, "the reply shows once")
         attach("conversation")
 
         // 7. Optional: the server restarts and the app catches up.
@@ -109,8 +124,7 @@ final class NativeChatEndToEndTests: XCTestCase {
                 XCTAssertTrue(missed.firstMatch.waitForExistence(timeout: 120), "catch-up \(number) arrived after reconnecting")
             }
             for number in 1...3 {
-                let missed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "catch-up \(number)"))
-                XCTAssertEqual(missed.count, 1, "catch-up \(number) shows once")
+                XCTAssertEqual(shown("catch-up \(number)"), 1, "catch-up \(number) shows once")
             }
             attach("after-catch-up")
         }
@@ -125,7 +139,7 @@ final class NativeChatEndToEndTests: XCTestCase {
 
         // 9. Sign out: back to the native signed-out screen, and it sticks.
         app.buttons["rooms.account"].tap()
-        XCTAssertTrue(app.staticTexts[email.isEmpty ? "" : "Signed in as"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["account.signOut"].waitForExistence(timeout: 10))
         attach("account")
         app.buttons["account.signOut"].tap()
         XCTAssertTrue(app.buttons["signedOut.signIn"].waitForExistence(timeout: 10))
@@ -135,11 +149,26 @@ final class NativeChatEndToEndTests: XCTestCase {
         attach("signed-out")
     }
 
+    /// How many messages on screen contain the text. Each message's text
+    /// carries its own identifier, so one message is counted once however
+    /// the accessibility tree nests it.
+    private func shown(_ text: String) -> Int {
+        let matches = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'message.body.' AND label CONTAINS %@", text))
+        return Set(matches.allElementsBoundByIndex.map(\.identifier)).count
+    }
+
     /// iOS asks before an app opens a sign-in page that can use Safari's
     /// cookies.
     private func allowBrowserSignIn() {
-        let button = springboard.buttons["Continue"]
-        if button.waitForExistence(timeout: 10) { button.tap() }
+        let button = springboard.alerts.buttons["Continue"]
+        guard button.waitForExistence(timeout: 10) else { return }
+        // A tap while the alert is still animating in is dropped.
+        for _ in 0..<5 where button.exists {
+            Thread.sleep(forTimeInterval: 1)
+            if button.exists && button.isHittable { button.tap() }
+        }
+        XCTAssertFalse(button.exists, "the system's sign-in alert was answered")
     }
 
     private func attach(_ name: String) {

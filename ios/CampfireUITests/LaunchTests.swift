@@ -99,10 +99,21 @@ final class LaunchTests: XCTestCase {
         XCTAssertEqual(field.value as? String, draft)
 
         forget.tap()
+        let dialogForget = app.buttons["Forget server"]
+        XCTAssertTrue(dialogForget.waitForExistence(timeout: 5), "confirmation dialog shown")
+        // iOS 18 gives the dialog a Cancel button. iOS 26 anchors it to the
+        // button that opened it and is dismissed by tapping elsewhere.
         let cancel = app.buttons["Cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "confirmation dialog shown")
-        cancel.tap()
+        if cancel.exists {
+            cancel.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        }
+        let dismissed = NSPredicate(format: "exists == false")
+        expectation(for: dismissed, evaluatedWith: dialogForget)
+        waitForExpectations(timeout: 5)
         XCTAssertTrue(forget.waitForExistence(timeout: 5), "cancel keeps the saved value")
+        XCTAssertEqual(app.staticTexts["prompt.error"].label, "The saved server address is no longer valid. Enter it again.")
 
         forget.tap()
         let confirm = app.buttons.matching(identifier: "Forget server").allElementsBoundByIndex

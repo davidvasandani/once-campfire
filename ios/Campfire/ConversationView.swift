@@ -138,11 +138,10 @@ private struct MessageRow: View {
                 Text(message.body.plainText)
                     .font(.body)
                     .textSelection(.enabled)
+                    .accessibilityIdentifier("message.body.\(message.id)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("message.\(message.id)")
     }
 }
 
