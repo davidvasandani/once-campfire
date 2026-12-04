@@ -21,6 +21,13 @@ struct ConversationView: View {
                     .padding(.vertical, 4)
                     .accessibilityIdentifier("conversation.reconnecting")
             }
+            if model.isTooLong(draft) {
+                Text("That's too long to send. Shorten it to \(ConversationModel.maxBodyLength) characters.")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 16)
+                    .accessibilityIdentifier("composer.tooLong")
+            }
             composer
         }
         .navigationTitle(model.room.name)
@@ -100,14 +107,16 @@ struct ConversationView: View {
                 .accessibilityIdentifier("composer.field")
 
             Button {
+                // The draft is cleared only for text the model takes.
                 let text = draft
+                guard model.canSend(text) else { return }
                 draft = ""
                 Task { await model.send(text) }
             } label: {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.system(size: 30))
             }
-            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!model.canSend(draft))
             .accessibilityLabel("Send")
             .accessibilityIdentifier("composer.send")
         }

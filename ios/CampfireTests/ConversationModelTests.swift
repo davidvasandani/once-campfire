@@ -76,6 +76,50 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(messageRoutes.last, "GET /native/rooms/1/messages?before=11")
     }
 
+    func testLoadingOlderRecoversWhenTheOldestMessageWasDeleted() async {
+        server.seed(1...50)
+        await model.loadLatest()
+        server.remove(11)
+
+        await model.loadOlder()
+
+        // The latest 40 of what remains: the deleted message is gone.
+        XCTAssertEqual(ids, [10] + Array(12...50))
+        XCTAssertTrue(model.hasOlder)
+        await model.loadOlder()
+        XCTAssertEqual(ids, Array(1...10) + Array(12...50))
+    }
+
+    func testTextLongerThanTheServerTakesIsNotSent() async {
+        await model.loadLatest()
+        let long = String(repeating: "x", count: ConversationModel.maxBodyLength + 1)
+
+        XCTAssertTrue(model.isTooLong(long))
+        XCTAssertFalse(model.canSend(long))
+        XCTAssertTrue(model.canSend(String(long.dropLast())))
+        let sent = await model.send(long)
+
+        XCTAssertFalse(sent)
+        XCTAssertEqual(model.pending, [])
+        XCTAssertEqual(server.messages.count, 0)
+    }
+
+    func testMessagesArrivingBeforeTheFirstCatchUpSucceedsDoNotHideAGap() async {
+        server.seed(1...3)
+        running = Task { await model.run() }
+        await eventually("history") { ids == [1, 2, 3] }
+        // Posted between the history request and the subscription.
+        server.seed(4...5)
+        server.failAfterPages = true
+        let connection = await subscribe(0)
+        await eventually("first catch-up tried") { messageRoutes.contains("GET /native/rooms/1/messages?after=3") }
+
+        server.failAfterPages = false
+        connection.push(Cable.event("created", server.post(6)))
+
+        await eventually("gap filled") { ids == Array(1...6) }
+    }
+
     func testFirstLoadFailureCanBeRetried() async {
         server.seed(1...2)
         server.override = StubHTTP.Reply(status: 502)

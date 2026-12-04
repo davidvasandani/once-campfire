@@ -46,10 +46,10 @@ final class ConversationModel {
     /// of a page, or a live event. The answer to a send doesn't count, since
     /// other people's messages may sit between it and what came before.
     private var syncedThrough: Int?
-    /// False from a reconnection until its catch-up has succeeded. While
-    /// false, live events don't move `syncedThrough`: a gap is still open
-    /// behind them.
-    private var caughtUp = true
+    /// True once a catch-up has succeeded on the current subscription, so
+    /// false at first and again after every disconnection. While false,
+    /// live events don't move `syncedThrough`: a gap may be open behind them.
+    private var caughtUp = false
     /// Messages known to be deleted. An answer still on its way can't bring
     /// one back.
     private var removed: Set<Int> = []
@@ -126,18 +126,36 @@ final class ConversationModel {
         isLoadingOlder = true
         defer { isLoadingOlder = false }
 
+        var anchorGone = false
         await perform {
             let page = try await api.messages(roomID: room.id, page: .before(oldest.id))
             hasOlder = page.count >= CampfireAPI.pageSize
             upsert(page)
-        } onFailure: {}
+        } onFailure: { error in
+            anchorGone = error == .messageNotFound
+        }
+        // The oldest message shown was deleted meanwhile, so there is
+        // nothing to page from. Start again from the latest.
+        if anchorGone { await loadLatest() }
+    }
+
+    /// What the server accepts, counted as it counts.
+    static let maxBodyLength = 10_000
+
+    func canSend(_ text: String) -> Bool {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !body.isEmpty && body.unicodeScalars.count <= Self.maxBodyLength && !accessLost
+    }
+
+    func isTooLong(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count > Self.maxBodyLength
     }
 
     /// Returns false when there was nothing to send.
     @discardableResult
     func send(_ text: String) async -> Bool {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, !accessLost else { return false }
+        guard canSend(text) else { return false }
 
         let item = Pending(id: UUID().uuidString.lowercased(), body: body)
         pending.append(item)
@@ -178,7 +196,7 @@ final class ConversationModel {
             return
         }
 
-        for _ in 0..<50 {
+        while !Task.isCancelled {
             var page: [Message] = []
             var anchorGone = false
             var failed = false

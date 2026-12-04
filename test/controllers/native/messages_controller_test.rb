@@ -65,6 +65,17 @@ class Native::MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "message_not_found", response.parsed_body["error"]
   end
 
+  test "index refuses a cursor that isn't one message id" do
+    id = @room.messages.first.id
+
+    [ { after: [ id ] }, { before: [ id, id ] }, { after: { id: id } }, { before: "abc" } ].each do |params|
+      get native_room_messages_url(@room, params), headers: native_headers
+
+      assert_response :bad_request
+      assert_equal "invalid_request", response.parsed_body["error"]
+    end
+  end
+
   test "index names an attachment" do
     message = @room.messages.create_with_attachment!(creator: users(:jason), attachment: fixture_file_upload("moon.jpg", "image/jpeg"))
 

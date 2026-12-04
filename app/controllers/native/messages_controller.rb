@@ -41,14 +41,21 @@ class Native::MessagesController < Native::BaseController
 
       case
       when params[:before].present?
-        anchor = @room.messages.find(params[:before])
+        anchor = @room.messages.find(cursor(:before))
         messages.where("messages.created_at < :at OR (messages.created_at = :at AND messages.id < :id)", at: anchor.created_at, id: anchor.id).last(Message::PAGE_SIZE)
       when params[:after].present?
-        anchor = @room.messages.find(params[:after])
+        anchor = @room.messages.find(cursor(:after))
         messages.where("messages.created_at > :at OR (messages.created_at = :at AND messages.id > :id)", at: anchor.created_at, id: anchor.id).first(Message::PAGE_SIZE)
       else
         messages.last(Message::PAGE_SIZE)
       end
+    end
+
+    # One message's id. A list would make the lookup return a list.
+    def cursor(name)
+      value = params[name]
+      raise ActionController::BadRequest, "#{name} must be a message id" unless value.is_a?(String) && value.match?(/\A\d{1,18}\z/)
+      value
     end
 
     def message_params
