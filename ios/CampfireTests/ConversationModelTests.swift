@@ -448,6 +448,31 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertTrue(messageRoutes.contains("GET /native/rooms/1/messages?after=2"))
     }
 
+    func testChangesMadeWhileAwayAreCorrectedOnReconnecting() async {
+        server.seed(1...5)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(2)
+        server.remove(4)
+        server.post(4, body: "edited while away")
+        _ = await subscribe(1)
+
+        await eventually("corrected") { ids == [1, 3, 4, 5] && model.messages[2].body.plainText == "edited while away" }
+    }
+
+    func testAChangeMadeBetweenLoadingAndSubscribingIsCorrected() async {
+        server.seed(1...3)
+        running = Task { await model.run() }
+        await eventually("history") { ids == [1, 2, 3] }
+        server.remove(2)
+
+        _ = await subscribe(0)
+
+        await eventually("corrected") { ids == [1, 3] }
+    }
+
     func testCatchUpDoesNotResumeFromASendNewerThanItsDeletedAnchor() async {
         server.seed(1...1)
         let first = await goLive()

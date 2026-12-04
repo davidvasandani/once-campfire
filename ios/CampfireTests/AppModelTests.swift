@@ -299,8 +299,17 @@ final class AppModelTests: XCTestCase {
 
         await model.signOut()
 
-        XCTAssertEqual(model.state, .signedOut(origin, nil))
+        XCTAssertEqual(model.state, .signedOut(origin, .signedOutHereOnly))
         XCTAssertNil(credentials.load(for: origin))
+    }
+
+    func testSignOutOfASessionTheServerAlreadyEndedIsAPlainSignOut() async {
+        await signedIn()
+        http.handle { _ in .error("unauthorized", status: 401) }
+
+        await model.signOut()
+
+        XCTAssertEqual(model.state, .signedOut(origin, nil))
     }
 
     func testAnExpiredSessionClearsTheCredentialAndAsksForSignIn() async {

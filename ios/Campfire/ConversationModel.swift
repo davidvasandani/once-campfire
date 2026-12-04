@@ -223,8 +223,47 @@ final class ConversationModel {
         isCatchingUp = true
         defer { isCatchingUp = false }
 
-        caughtUp = await fetchMissed()
+        caughtUp = await fetchMissed() ? await refreshLatestPage() : false
         if !caughtUp, !accessLost { scheduleRetry() }
+    }
+
+    /// Catch-up brings what was posted. This brings what changed: the
+    /// latest page again, so a message edited or deleted while the app was
+    /// connecting or away is corrected. Older pages are corrected the next
+    /// time the room is opened.
+    private func refreshLatestPage() async -> Bool {
+        var refreshed = false
+        await perform {
+            let page = try await api.messages(roomID: room.id)
+            guard let first = page.first, let last = page.last else {
+                // The room is empty now.
+                if !messages.isEmpty, arrivedSince(nil).isEmpty {
+                    byID = [:]
+                    publish()
+                }
+                refreshed = true
+                return
+            }
+            // Anything held inside the page's span that the page no longer
+            // has was deleted.
+            let kept = Set(page.map(\.id))
+            for message in messages where !kept.contains(message.id) && !precedes(message, first) && !precedes(last, message) {
+                byID[message.id] = nil
+            }
+            upsert(page)
+            publish()
+            refreshed = true
+        } onFailure: {}
+        return refreshed
+    }
+
+    private func arrivedSince(_ message: Message?) -> [Message] {
+        guard let message else { return [] }
+        return messages.filter { precedes(message, $0) }
+    }
+
+    private func precedes(_ a: Message, _ b: Message) -> Bool {
+        a.createdAt == b.createdAt ? a.id < b.id : a.createdAt < b.createdAt
     }
 
     /// Returns whether everything up to now has been fetched.
@@ -301,9 +340,7 @@ final class ConversationModel {
     }
 
     private func publish() {
-        messages = byID.values.sorted {
-            $0.createdAt == $1.createdAt ? $0.id < $1.id : $0.createdAt < $1.createdAt
-        }
+        messages = byID.values.sorted(by: precedes)
     }
 
     private func loseAccess() {

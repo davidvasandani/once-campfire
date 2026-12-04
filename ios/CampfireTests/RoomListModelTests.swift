@@ -70,6 +70,21 @@ final class RoomListModelTests: XCTestCase {
         XCTAssertFalse(model.rooms[0].unread)
     }
 
+    func testAnAnswerFromBeforeARoomWasRemovedDoesNotBringItBack() async {
+        let gated = GatedHTTP(first: .json(["rooms": rooms]), then: .json(["rooms": rooms.filter { $0["id"] as? Int != 2 }]))
+        model = RoomListModel(api: CampfireAPI(origin: Fixture.origin, transport: gated, credential: Fixture.credential)) {}
+        let loading = Task { await model.load() }
+        await eventually("request in flight") { gated.isWaiting }
+
+        // Access to room 2 is lost while the answer is on its way.
+        model.remove(2)
+        gated.open()
+        await loading.value
+
+        XCTAssertEqual(model.rooms.map(\.id), [1, 3])
+        XCTAssertEqual(gated.calls, 2)
+    }
+
     func testAReloadDropsARoomTheServerNoLongerLists() async {
         await model.load()
         http.handle { [rooms] _ in .json(["rooms": Array(rooms.dropFirst())]) }
@@ -77,5 +92,45 @@ final class RoomListModelTests: XCTestCase {
         await model.load()
 
         XCTAssertEqual(model.rooms.map(\.id), [2, 3])
+    }
+}
+
+/// Holds its first answer back until `open()`, then gives a second answer
+/// to every later request.
+final class GatedHTTP: HTTPTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private let first: StubHTTP.Reply
+    private let then: StubHTTP.Reply
+    private var count = 0
+    private var gate: CheckedContinuation<Void, Never>?
+
+    init(first: StubHTTP.Reply, then: StubHTTP.Reply) {
+        self.first = first
+        self.then = then
+    }
+
+    var calls: Int { lock.withLock { count } }
+    var isWaiting: Bool { lock.withLock { gate != nil } }
+
+    func open() {
+        let gate = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            defer { self.gate = nil }
+            return self.gate
+        }
+        gate?.resume()
+    }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let number = lock.withLock { () -> Int in
+            count += 1
+            return count
+        }
+        if number == 1 {
+            await withCheckedContinuation { continuation in
+                lock.withLock { gate = continuation }
+            }
+        }
+        let reply = number == 1 ? first : then
+        return (reply.body, HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1", headerFields: nil)!)
     }
 }

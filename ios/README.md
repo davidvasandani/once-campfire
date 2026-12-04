@@ -68,8 +68,9 @@ of your rooms, each room's messages, and a composer. The server needs the
   room and account management stay in the web client.
 - **No push notifications**, no background modes.
 - **iPhone only.** iOS 18.0 or later.
-- Edits and deletions made while the app was disconnected appear the next
-  time the room is opened, not on reconnection.
+- Edits and deletions made while the app was disconnected are corrected on
+  reconnection for the latest page of the room; older pages are corrected
+  the next time the room is opened.
 - A send is retried under the same id and the server answers with the
   message it already made. If that message was deleted in between, the retry
   posts it again.

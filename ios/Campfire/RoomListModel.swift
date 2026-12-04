@@ -17,6 +17,9 @@ final class RoomListModel {
     /// True when a refresh failed but an earlier list is still shown.
     private(set) var isStale = false
 
+    /// Counts rooms removed for lost access, so an answer that set out
+    /// before a removal can be told from one that came after.
+    private var removals = 0
     private let api: CampfireAPI
     private let onSessionExpired: @MainActor () -> Void
 
@@ -30,7 +33,14 @@ final class RoomListModel {
 
     func load() async {
         do {
-            rooms = try await api.rooms()
+            var fetched: [Room] = []
+            // A list asked for before a room was removed may still name it.
+            for _ in 0..<3 {
+                let before = removals
+                fetched = try await api.rooms()
+                if removals == before { break }
+            }
+            rooms = fetched
             phase = .loaded
             isStale = false
         } catch APIError.sessionExpired {
@@ -50,6 +60,7 @@ final class RoomListModel {
 
     /// The person is no longer a member.
     func remove(_ roomID: Int) {
+        removals += 1
         rooms.removeAll { $0.id == roomID }
     }
 }

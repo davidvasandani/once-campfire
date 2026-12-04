@@ -52,6 +52,7 @@ final class AppModel {
         case unsupportedServer
         case offline
         case notStored
+        case signedOutHereOnly
 
         var message: String {
             switch self {
@@ -60,6 +61,7 @@ final class AppModel {
             case .unsupportedServer: "This server doesn't support the Campfire app yet."
             case .offline: "Couldn't reach the server. Check your connection and try again."
             case .notStored: "Couldn't save your sign-in on this device. Try again."
+            case .signedOutHereOnly: "Signed out on this device. The server couldn't be reached to end the session there; changing your password ends it."
             }
         }
     }
@@ -218,14 +220,29 @@ final class AppModel {
     }
 
     /// Revokes the session on the server, then removes it from this device.
-    /// It is removed here even when the server can't be reached.
+    /// It is removed here even when the server can't be reached, and the
+    /// person is told that the server still holds it.
     func signOut() async {
         guard case .signedIn(let origin) = state, !isForgetting else { return }
         isForgetting = true
-        try? await session?.api.signOut()
+        let revoked = await revoke()
         end(origin)
         isForgetting = false
-        state = .signedOut(origin, nil)
+        state = .signedOut(origin, revoked ? nil : .signedOutHereOnly)
+    }
+
+    /// True when the server no longer has the session: it ended it now, or
+    /// says it was already gone.
+    private func revoke() async -> Bool {
+        guard let api = session?.api else { return true }
+        do {
+            try await api.signOut()
+            return true
+        } catch APIError.sessionExpired {
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Loads who is signed in, for the account screen.
