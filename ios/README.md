@@ -1,11 +1,9 @@
 # Campfire for iOS
 
-A small iPhone app that opens one Campfire server's existing web chat in
-`SFSafariViewController`. You enter your server's HTTPS address, for example
-`https://chat.example.com`. The app saves that address and shows the server's
-own pages, including Cloudflare Access or any other sign-in the server uses.
-Campfire features are not rebuilt in native code, and the server needs no
-changes.
+A native iPhone client for one Campfire server. You enter your server's HTTPS
+address, sign in once through the system browser, and chat in SwiftUI: a list
+of your rooms, each room's messages, and a composer. The server needs the
+`/native` endpoints added alongside this app (`app/controllers/native/`).
 
 ## What the app does
 
@@ -17,78 +15,87 @@ changes.
   saved in their `xn--` form and shown in Unicode. Error messages are fixed
   text and never repeat what you typed. A refused address that contains `@`
   (so may hold a username or password) is also cleared from the field.
-- **Browsing**: a full-screen Safari view at the saved origin. Safari handles
-  navigation, sign-in redirects, certificate and offline error pages, file
-  pickers, downloads and cookies. The app never sees your credentials or
-  cookies.
-- **Server screen** (after **Done**): **Open**, or **Retry** with
-  "Couldn't load <host>" if the first load failed; **Change server** (its
-  prompt has **Cancel**, back to this screen with nothing changed); and
-  **Forget server**.
-- **Forget server**: also offered on the prompt when the saved address no
-  longer validates, so you can reset without connecting elsewhere. It calls
-  `SFSafariViewController.DataStore.default.clearWebsiteData` (iOS 16+), then
-  removes the saved address. The SDK clears all cookies, local storage and
-  cache that *this app's* Safari views have collected, for every site, and
-  reports no errors. It does not touch the Safari app, so a page you opened
-  with "Open in Safari" stays signed in there.
+- **Sign-in**: the only time a browser appears. The app opens the server's
+  `/native/authorization/new` page in `ASWebAuthenticationSession`, which
+  shares Safari's cookies. Cloudflare Access and Campfire's own sign-in happen
+  there as they do in Safari; if you are already signed in you only tap
+  **Allow**. The server then hands the app a single-use code on the
+  `campfire://native-authorization` callback, and the app trades it, with a
+  PKCE verifier only it holds, for a session of its own. Behind Cloudflare
+  Access the callback also carries the person's Access token, encrypted to
+  a key the app made for that one sign-in (X25519, HKDF-SHA256, AES-256-GCM),
+  so the token itself never appears in a URL. Closing the browser
+  returns to the signed-out screen with nothing changed.
+- **Rooms**: the rooms you belong to, shared rooms by name and then direct
+  messages, with an unread dot. Pull to refresh.
+- **Conversation**: the latest messages, older ones on demand, new, edited
+  and deleted messages as they happen. Sending shows your text at once and
+  replaces it with the stored message; a failed send can be retried and is
+  never posted twice. After any reconnection the app fetches what it missed.
+  A message with a file shows the file's name; opening files is not built.
+- **Account**: who is signed in, **Sign out** (revokes the app's session on
+  the server and removes it from the device; the browser stays signed in),
+  and **Forget server** (sign out and remove the saved address).
+- **Signed-out screen**: **Sign in**, **Change server** (with **Cancel**),
+  **Forget server**, and one fixed line saying why you are there (session
+  ended, sign-in failed, server unreachable, server too old).
 
-The only thing the app stores itself is the server origin, in `UserDefaults`
-under `campfire.serverOrigin`.
+## Credentials
+
+- The session token, and the Cloudflare Access token when the server is
+  behind Access, are stored in Keychain only: one generic-password item per
+  server origin, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, not
+  synchronized. `UserDefaults` holds only the server origin
+  (`campfire.serverOrigin`).
+- Requests carry `Authorization: Bearer <session>`. Behind Access they also
+  carry the person's own Access token as `cf-access-token` and as the
+  `CF_Authorization` cookie, so Access decides every request and the live
+  connection at the edge. No Access bypass or shared secret exists.
+- The network session has no cookie jar, cache or credential storage and
+  never follows a redirect, so credentials go to the selected server only.
+- A 401 from the server, or a redirect or bare 401/403 from Access, ends the
+  session: the credential is deleted and you are asked to sign in again. With
+  Access that happens when its session lapses (30 days at chat.teemay.org).
+- Losing a room's membership ends that room: the server answers 404 and
+  refuses the live subscription, and the app clears the room's messages and
+  drops it from the list.
+- The callback scheme is captured by the authentication session and is not
+  registered in `Info.plist`.
 
 ## Limits
 
-- **No push notifications.** Web Push on iOS works only for Home Screen web
-  apps, and a Safari view is not one. The app has no notification entitlement
-  or background mode and makes no notification claim.
-- **Simulator builds only.** There is no signing team, device build, TestFlight
-  or App Store setup.
-- **No `WKWebView`.** Identity providers often refuse embedded web views, and a
-  web view would have a separate cookie store from the sign-in.
-- **No link filtering.** Links to other sites open in the same Safari view. Use
-  its back button or "Open in Safari".
+- **Text only.** Attachments, boosts, mentions, search, typing indicators,
+  room and account management stay in the web client.
+- **No push notifications**, no background modes.
 - **iPhone only.** iOS 18.0 or later.
-- Camera capture for attachments needs a physical device. The camera and
-  microphone purpose strings exist for Safari's "Take Photo or Video" choice.
+- Edits and deletions made while the app was disconnected are corrected on
+  reconnection for the latest page of the room; older pages are corrected
+  the next time the room is opened.
+- A send is retried under the same id and the server answers with the
+  message it already made. If that message was deleted in between, the retry
+  posts it again.
 
 ## Layout
 
 ```text
-Campfire/            app sources (SwiftUI, SafariServices)
-CampfireTests/       offline unit tests, hosted by the app
-CampfireUITests/     launch and server-screen UI tests; opt-in network acceptance test
+Campfire/            app sources (SwiftUI, AuthenticationServices, Security, CryptoKit)
+CampfireTests/       offline unit tests, hosted by the app, with stub HTTP and WebSocket transports
+CampfireUITests/     launch and signed-out UI tests; opt-in end-to-end test
 Campfire.xcodeproj/  committed project and shared scheme "Campfire"
 ```
 
 The project has one Swift package, pinned to an exact version:
 [swift-url](https://github.com/karwa/swift-url) 0.4.2 (product `WebURL`),
-a WHATWG URL Standard parser with UTS #46 IDNA. The address prompt uses it to
-judge server names the way Safari does, including internationalized names in
-Unicode or `xn--` form (`l·l.cat`, `xn--ll-0ea.cat`). `Package.resolved` under
-`Campfire.xcodeproj/project.xcworkspace` pins the commit; swift-system is
-listed there only because swift-url's manifest names it, and the app does not
-link it. The project was generated once with XcodeGen, and only the
-`.xcodeproj` is committed. Edit it in Xcode.
+a WHATWG URL Standard parser with UTS #46 IDNA, used by the address prompt.
+Files are listed explicitly in `project.pbxproj`; add new ones in Xcode.
 
 ## Build and test
 
-Requires Xcode 26 with an iOS 18 or newer Simulator runtime. The verified
-commands, device and results are in the homelab feature directory
-`specs/vk/9082-build-once-campf/` (`quickstart.md` and `build-record.md`).
-
-Run the UI tests only on a disposable simulator, never on one where you use
-Campfire yourself. The launch argument they use overrides only what the app
-reads: Connect still saves `https://campfire.invalid` as the app's server,
-and the Forget tests delete the saved address and clear all of the app's
-Safari sign-ins. Create one for the purpose, for example:
+Requires Xcode 26 with an iOS 18 or newer Simulator runtime. Run the UI tests
+only on a disposable simulator: they save and forget server addresses.
 
 ```sh
-DEV=$(xcrun simctl create campfire-tests "iPhone 16")   # disposable; delete with simctl delete
-```
-
-In short:
-
-```sh
+DEV=$(xcrun simctl create campfire-tests "iPhone 16")
 xcodebuild -project Campfire.xcodeproj -scheme Campfire \
   -destination "id=$DEV" -derivedDataPath DerivedData build-for-testing
 xcodebuild -project Campfire.xcodeproj -scheme Campfire \
@@ -97,34 +104,37 @@ xcodebuild -project Campfire.xcodeproj -scheme Campfire \
 xcodebuild -project Campfire.xcodeproj -scheme Campfire \
   -destination "id=$DEV" -derivedDataPath DerivedData \
   -only-testing:CampfireUITests/LaunchTests \
-  -only-testing:CampfireUITests/ServerScreenFlowTests test-without-building
+  -only-testing:CampfireUITests/SignedOutFlowTests test-without-building
 ```
 
-The first build fetches the pinned package from GitHub; after that, the unit,
-launch and server-screen tests need no network.
-`ServerScreenFlowTests` connects to `https://campfire.invalid`, which RFC 6761
-reserves so it never resolves; no server is contacted.
+The first build fetches the pinned package from GitHub; after that these
+tests need no network. `SignedOutFlowTests` connects to
+`https://campfire.invalid`, which RFC 6761 reserves so it never resolves.
 
-The network acceptance test is opt-in. Without the variable it is skipped, and
-a skip means it did not run:
+### End to end
+
+`NativeChatEndToEndTests` drives the real flow against a real server: browser
+sign-in (cancelled once first), consent, room list, a message sent and seen
+by another client, that client's reply arriving live, relaunch, and sign-out.
+It is opt-in. Without the variables it is skipped, and a skip means it did
+not run. Use a disposable server with a member, a room and a bot in the room:
 
 ```sh
-TEST_RUNNER_CAMPFIRE_ACCEPTANCE_URL=https://chat.example.com \
-xcodebuild ... -only-testing:CampfireUITests/SignInPageAcceptanceTests test-without-building
+TEST_RUNNER_CAMPFIRE_E2E_URL=https://127.0.0.1:8443 \
+TEST_RUNNER_CAMPFIRE_E2E_EMAIL=ann@example.com \
+TEST_RUNNER_CAMPFIRE_E2E_PASSWORD=… \
+TEST_RUNNER_CAMPFIRE_E2E_ROOM='All Talk' \
+TEST_RUNNER_CAMPFIRE_E2E_BOT_URL=https://127.0.0.1:8443/rooms/<id>/<bot key>/messages \
+xcodebuild … -only-testing:CampfireUITests/NativeChatEndToEndTests test-without-building
 ```
 
-Before connecting, the test clears the app's Safari website data through
-**Forget server** (using `campfire.invalid`, never contacted), so a simulator
-that once signed in still starts signed out. It passes only if the form
-controls of a supported sign-in page (Cloudflare Access's "Log in to …" page,
-or Campfire's email, password and **Go** form) are read from the web view
-within 10 s of **Connect**, using one deadline for both the Safari view and
-the page. It fails if the sign-in page comes after the deadline, if Safari
-shows its own load error page (DNS, connection or certificate), or if the
-page is readable but is not a supported sign-in page (such as an HTTP 502).
-A blank or inaccessible page also fails. The test retains a screenshot for
-diagnosis. Run it on an English simulator to match the sign-in page controls.
+For a server on a private certificate authority, trust it in the simulator
+first: `xcrun simctl keychain $DEV add-root-cert root.crt`. With
+`TEST_RUNNER_CAMPFIRE_E2E_CATCH_UP=1` the test also sends
+`restart the server now <stamp>` and waits for three messages,
+`catch-up <stamp> 1` to `catch-up <stamp> 3`, which you add while the server
+is stopped; each must show once after the app reconnects. It cannot pass Cloudflare Access, which needs a
+person's sign-in.
 
 This directory is not used by the Rails app or its CI, and `.dockerignore`
-keeps it (including any local `DerivedData` or test results) out of the
-Docker image.
+keeps it out of the Docker image.

@@ -99,10 +99,21 @@ final class LaunchTests: XCTestCase {
         XCTAssertEqual(field.value as? String, draft)
 
         forget.tap()
+        let dialogForget = app.buttons["Forget server"]
+        XCTAssertTrue(dialogForget.waitForExistence(timeout: 5), "confirmation dialog shown")
+        // iOS 18 gives the dialog a Cancel button. iOS 26 anchors it to the
+        // button that opened it and is dismissed by tapping elsewhere.
         let cancel = app.buttons["Cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "confirmation dialog shown")
-        cancel.tap()
+        if cancel.exists {
+            cancel.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        }
+        let dismissed = NSPredicate(format: "exists == false")
+        expectation(for: dismissed, evaluatedWith: dialogForget)
+        waitForExpectations(timeout: 5)
         XCTAssertTrue(forget.waitForExistence(timeout: 5), "cancel keeps the saved value")
+        XCTAssertEqual(app.staticTexts["prompt.error"].label, "The saved server address is no longer valid. Enter it again.")
 
         forget.tap()
         let confirm = app.buttons.matching(identifier: "Forget server").allElementsBoundByIndex
@@ -174,30 +185,5 @@ enum UITestScrolling {
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)))
         }
         XCTAssertTrue(visible(), "\(element) not reachable by scrolling", file: file, line: line)
-    }
-}
-
-@MainActor
-enum UITestSafari {
-    /// Safari's Done (dismiss) button, found without its localized label:
-    /// the only button in Safari's `TopBrowserBar` that has no identifier
-    /// (the others are `URL`, `PageFormatMenuButton` and `ReloadButton`).
-    static func doneButton(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any)["TopBrowserBar"]
-            .buttons.matching(NSPredicate(format: "identifier == ''")).firstMatch
-    }
-
-    /// Waits until the Safari view reports its page loaded, then a moment
-    /// more, so the app has had the initial-load report before Done.
-    /// Safari's view service marks its browser view with the identifier
-    /// `BrowserView?IsPageLoaded=true…` once a load (or its error page) is
-    /// done. That identifier is not localized, so this works on a simulator
-    /// in any language, unlike matching Safari's error text.
-    static func waitForLoadToFinish(_ app: XCUIApplication,
-                                    file: StaticString = #filePath, line: UInt = #line) {
-        let loaded = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'BrowserView?IsPageLoaded=true'")).firstMatch
-        XCTAssertTrue(loaded.waitForExistence(timeout: 30), "Safari finished loading", file: file, line: line)
-        Thread.sleep(forTimeInterval: 1)
     }
 }

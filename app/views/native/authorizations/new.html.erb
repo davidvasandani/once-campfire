@@ -1,0 +1,29 @@
+<% @page_title = "Sign in to the app" %>
+<% turbo_page_requires_reload %>
+
+<section class="txt-align-center">
+  <div class="panel">
+    <%= account_logo_tag style: "center margin-block-end txt-xx-large" %>
+
+    <%# The answer is a redirect to the app's URL scheme, which only a full page submission can follow. %>
+    <%= form_with url: native_authorization_url, class: "flex flex-column gap", data: { turbo: false } do |form| %>
+      <%= form.hidden_field :code_challenge, value: @code_challenge %>
+      <%= form.hidden_field :state, value: @state %>
+      <%= form.hidden_field :access_key, value: @access_key if @access_key %>
+
+      <%# A fieldset is as wide as its longest line unless told otherwise, which runs off a phone. %>
+      <fieldset class="flex flex-column gap center-block upad" style="min-inline-size: 0; max-inline-size: 100%;">
+        <legend class="txt-large txt-align-center"><strong><%= Current.account.name %></strong></legend>
+
+        <p class="margin-none" style="overflow-wrap: anywhere;">
+          Sign in to the Campfire app<% if @device_name %> on <strong><%= @device_name %></strong><% end %>
+          as <strong><%= Current.user.name %></strong>?
+        </p>
+        <p class="margin-none txt-small txt-subtle">Only allow this if you just asked the app to sign in.</p>
+
+        <%= form.button "Allow", class: "btn btn--reversed center txt-large", type: "submit", name: "allow" %>
+        <%= link_to "Cancel", @cancel_url, class: "txt-small txt-subtle", data: { turbo: false } %>
+      </fieldset>
+    <% end %>
+  </div>
+</section>

@@ -9,6 +9,26 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
     assert_equal users(:david), connection.current_user
   end
 
+  test "connects with a native app's bearer token" do
+    connect headers: { "Authorization" => "Bearer #{sessions(:david_safari).token}" }
+
+    assert_equal users(:david), connection.current_user
+  end
+
+  test "rejects an unknown bearer token" do
+    assert_reject_connection { connect headers: { "Authorization" => "Bearer #{'x' * 24}" } }
+  end
+
+  test "a bearer connection closes once its session has ended" do
+    connect headers: { "Authorization" => "Bearer #{sessions(:david_safari).token}" }
+    sessions(:david_safari).destroy
+
+    travel 2.minutes
+    connection.beat
+
+    assert socket.closed
+  end
+
   test "rejects connection with missing user_id cookie" do
     assert_reject_connection { connect }
   end

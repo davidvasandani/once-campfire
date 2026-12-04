@@ -2,7 +2,7 @@ import XCTest
 @testable import Campfire
 
 /// Checks the built app's Info.plist, so "no TLS bypass", "no background
-/// claims" and "permission prompts carry a purpose" are facts, not comments
+/// claims" and "no permission prompts" are facts, not comments
 /// (FR-008, FR-009, principle 25). The unit tests are hosted by Campfire.app,
 /// so `Bundle.main` is the app under test.
 final class BuildPolicyTests: XCTestCase {
@@ -22,16 +22,21 @@ final class BuildPolicyTests: XCTestCase {
         XCTAssertNil(info["UIBackgroundModes"], "the app claims no background work or push")
     }
 
-    func testCameraAndMicrophonePurposeStringsArePresent() {
-        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription"] {
-            let text = (info[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            XCTAssertFalse(text.isEmpty, "\(key) must be non-empty")
-        }
+    /// Chat is text only and sign-in is the system browser's, so the app
+    /// asks for no device permission at all.
+    func testNoPrivacyUsageKeys() {
+        let privacyKeys = info.keys.filter { $0.hasPrefix("NS") && $0.hasSuffix("UsageDescription") }
+        XCTAssertEqual(privacyKeys, [])
     }
 
-    func testNoUnusedPrivacyKeys() {
-        let privacyKeys = info.keys.filter { $0.hasPrefix("NS") && $0.hasSuffix("UsageDescription") }
-        XCTAssertEqual(Set(privacyKeys), ["NSCameraUsageDescription", "NSMicrophoneUsageDescription"])
+    /// The sign-in callback is captured by the authentication session, so
+    /// the app registers no URL scheme another app could contest.
+    func testNoRegisteredURLSchemes() {
+        XCTAssertNil(info["CFBundleURLTypes"])
+    }
+
+    func testVersion() {
+        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.1")
     }
 
     func testMinimumOSVersionIs18() {

@@ -10,6 +10,15 @@ Rails.application.routes.draw do
     end
   end
 
+  namespace :native do
+    resource :authorization, only: %i[ new create ]
+    resource :session, only: %i[ show create destroy ]
+
+    resources :rooms, only: :index do
+      resources :messages, only: %i[ index create ]
+    end
+  end
+
   resource :account do
     scope module: "accounts" do
       resources :users

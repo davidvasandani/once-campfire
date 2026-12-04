@@ -13,6 +13,7 @@ class User < ApplicationRecord
   has_many :searches, dependent: :delete_all
 
   has_many :sessions, dependent: :destroy
+  has_many :native_authorizations, class_name: "Native::Authorization", dependent: :delete_all
   has_many :bans, dependent: :destroy
 
   enum :status, %i[ active deactivated banned ], default: :active
@@ -88,6 +89,8 @@ class User < ApplicationRecord
     # replace the saved change an after_commit condition reads.
     def sign_out_all_sessions
       sessions.delete_all
+      # A sign-in an app was allowed just before the change mustn't become a session after it.
+      native_authorizations.delete_all
       push_subscriptions.delete_all
       self.class.current_transaction.after_commit { disconnect_signed_out_sessions }
     end
