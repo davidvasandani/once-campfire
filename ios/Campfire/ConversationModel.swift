@@ -53,8 +53,9 @@ final class ConversationModel {
     /// Edits to messages not loaded yet, newest per message, for when a
     /// page that holds an older copy arrives.
     private var unloadedEdits: [Int: Message] = [:]
-    /// Messages that arrived live while a whole-room reload was on its way.
-    /// The reload's snapshot may predate them, and nothing replays them.
+    /// Messages that arrived, live or as the answer to a send, while a
+    /// snapshot of the room was on its way. The snapshot may predate them,
+    /// and nothing replays them.
     private var arrivedDuringReload: [Message]?
     private var isCatchingUp = false
     private var retry: Task<Void, Never>?
@@ -79,7 +80,12 @@ final class ConversationModel {
     /// Loads the latest page, then follows the room until the task is
     /// cancelled (the view goes away) or access ends.
     func run() async {
-        await loadLatest()
+        // Coming back to a room already loaded (the app was in the
+        // background) keeps what is held, so catch-up resumes from where it
+        // was and fetches everything posted since, however much.
+        if phase != .loaded { await loadLatest() }
+        connection = .connecting
+        caughtUp = false
 
         for await event in cable.events(roomID: room.id) {
             if accessLost { break }
@@ -209,6 +215,7 @@ final class ConversationModel {
         await perform {
             let message = try await api.send(roomID: room.id, body: item.body, clientMessageID: item.id)
             upsert([message])
+            arrivedDuringReload?.append(message)
         } onFailure: {
             if let index = pending.firstIndex(where: { $0.id == item.id }) {
                 pending[index].failed = true
@@ -233,24 +240,20 @@ final class ConversationModel {
     /// time the room is opened.
     private func refreshLatestPage() async -> Bool {
         var refreshed = false
+        let outermost = arrivedDuringReload == nil
+        if outermost { arrivedDuringReload = [] }
+        defer { if outermost { arrivedDuringReload = nil } }
+
         await perform {
             let page = try await api.messages(roomID: room.id)
-            guard let first = page.first, let last = page.last else {
-                // The room is empty now.
-                if !messages.isEmpty, arrivedSince(nil).isEmpty {
-                    byID = [:]
-                    publish()
-                }
-                refreshed = true
-                return
-            }
-            // Anything held inside the page's span that the page no longer
-            // has was deleted. A short page is the whole room, so its span
-            // reaches back to the start.
-            let kept = Set(page.map(\.id))
+            // What the page has, and what arrived while it was on its way,
+            // is current. Anything else held from the page's start onward
+            // was deleted. A short page is the whole room, so it starts at
+            // the beginning.
+            let current = Set(page.map(\.id)).union((arrivedDuringReload ?? []).map(\.id))
             let wholeRoom = page.count < CampfireAPI.pageSize
-            for message in messages where !kept.contains(message.id) && !precedes(last, message) {
-                if wholeRoom || !precedes(message, first) { byID[message.id] = nil }
+            for message in messages where !current.contains(message.id) {
+                if wholeRoom || page.first.map({ !precedes(message, $0) }) == true { byID[message.id] = nil }
             }
             if wholeRoom { hasOlder = false }
             upsert(page)
@@ -258,11 +261,6 @@ final class ConversationModel {
             refreshed = true
         } onFailure: {}
         return refreshed
-    }
-
-    private func arrivedSince(_ message: Message?) -> [Message] {
-        guard let message else { return [] }
-        return messages.filter { precedes(message, $0) }
     }
 
     private func precedes(_ a: Message, _ b: Message) -> Bool {

@@ -489,6 +489,73 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(ids, Array(1...29) + Array(31...50))
     }
 
+    func testAMessageThatArrivedLiveAndWasDeletedWhileAwayIsRemoved() async {
+        server.seed(1...3)
+        let first = await goLive()
+        first.push(Cable.event("created", server.post(4)))
+        await eventually("live message") { ids == [1, 2, 3, 4] }
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(4)
+        _ = await subscribe(1)
+
+        await eventually("corrected") { ids == [1, 2, 3] }
+    }
+
+    func testAnEmptiedRoomIsShownEmptyOnReconnecting() async {
+        server.seed(1...2)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(1)
+        server.remove(2)
+        _ = await subscribe(1)
+
+        await eventually("emptied") { ids.isEmpty }
+    }
+
+    /// Returning from the background runs the room again. What is held is
+    /// kept, so more than a page posted meanwhile is all fetched.
+    func testRunningAgainKeepsHistoryAndCatchesUpAcrossPages() async {
+        server.seed(1...3)
+        await goLive()
+        running?.cancel()
+        await running?.value
+        server.seed(4...60)
+
+        running = Task { await model.run() }
+        _ = await subscribe(1)
+
+        await eventually("everything fetched") { ids == Array(1...60) }
+        XCTAssertTrue(messageRoutes.contains("GET /native/rooms/1/messages?after=3"))
+    }
+
+    func testASendAnsweredWhileTheRoomReloadsIsKept() async {
+        server.seed(1...50)
+        await goLive()
+        server.remove(11)
+        // The reload's snapshot is taken, and a send completes before the
+        // snapshot reaches the app.
+        let sending = Task { await model.loadOlder() }
+        http.handle { [server, unowned self] request in
+            if request.route == "GET /native/rooms/1/messages" {
+                let snapshot = try server!.reply(to: request)
+                let post = Task { @MainActor in _ = await self.model.send("sent during the reload") }
+                _ = post
+                Thread.sleep(forTimeInterval: 0.08)
+                return snapshot
+            }
+            return try server!.reply(to: request)
+        }
+        await sending.value
+
+        await eventually("send kept") { model.messages.contains { $0.body.plainText == "sent during the reload" } && model.pending.isEmpty }
+        try? await Task.sleep(for: .milliseconds(120))
+        XCTAssertEqual(model.messages.filter { $0.body.plainText == "sent during the reload" }.count, 1)
+    }
+
     func testAChangeMadeBetweenLoadingAndSubscribingIsCorrected() async {
         server.seed(1...3)
         running = Task { await model.run() }
