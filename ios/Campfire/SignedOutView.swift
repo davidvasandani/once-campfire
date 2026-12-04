@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Shown after the Safari view's Done. Network and TLS errors were already
-/// shown by Safari inside its view; this screen only says the first load
-/// failed, using the saved host and a fixed string.
-struct ServerHomeView: View {
+/// A server is chosen and this device has no session for it. Also where a
+/// cancelled sign-in, an ended session or a sign-out lands.
+struct SignedOutView: View {
     let origin: ServerOrigin
-    let loadFailed: Bool
+    let notice: AppModel.Notice?
+    let isSigningIn: Bool
     let isForgetting: Bool
-    let onOpen: () -> Void
+    let onSignIn: () -> Void
     let onChangeServer: () -> Void
     let onForget: () -> Void
 
@@ -20,7 +20,7 @@ struct ServerHomeView: View {
             content
         }
         .scrollBounceBehavior(.basedOnSize)
-        .disabled(isForgetting)
+        .disabled(isForgetting || isSigningIn)
         .confirmationDialog(
             "Forget \(origin.host)?",
             isPresented: $confirmingForget,
@@ -29,7 +29,7 @@ struct ServerHomeView: View {
             Button("Forget server", role: .destructive, action: onForget)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the saved address and signs this app out of every site it has opened.")
+            Text("This removes the saved address from this app.")
         }
     }
 
@@ -38,28 +38,28 @@ struct ServerHomeView: View {
             Text(origin.host)
                 .font(.title.bold())
                 .lineLimit(2)
-                .accessibilityIdentifier("home.host")
+                .accessibilityIdentifier("signedOut.host")
 
-            if loadFailed {
-                Text("Couldn't load \(origin.host)")
+            if let notice {
+                Text(notice.message)
                     .font(.callout)
                     .foregroundStyle(.red)
-                    .accessibilityIdentifier("home.loadFailed")
+                    .accessibilityIdentifier("signedOut.notice")
             }
 
-            Button(action: onOpen) {
-                Text(loadFailed ? "Retry" : "Open").frame(maxWidth: .infinity)
+            Button(action: onSignIn) {
+                Text("Sign in").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .accessibilityIdentifier(loadFailed ? "home.retry" : "home.open")
+            .accessibilityIdentifier("signedOut.signIn")
 
             Button(action: onChangeServer) {
                 Text("Change server").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .accessibilityIdentifier("home.change")
+            .accessibilityIdentifier("signedOut.change")
 
             Button(role: .destructive) {
                 confirmingForget = true
@@ -68,14 +68,15 @@ struct ServerHomeView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .accessibilityIdentifier("home.forget")
+            .accessibilityIdentifier("signedOut.forget")
 
-            Text("Change server keeps this device's web sign-ins. Forget server removes the saved address and clears all website data stored by this app's browser view, then you sign in again.")
+            Text("You sign in on the server's own page, in the browser. Then chat opens here.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            if isForgetting {
-                ProgressView("Clearing website data…")
+            if isSigningIn {
+                ProgressView("Signing in…")
+                    .accessibilityIdentifier("signedOut.progress")
             }
         }
         .padding(24)

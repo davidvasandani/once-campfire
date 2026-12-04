@@ -33,7 +33,7 @@ struct AddressPromptView: View {
             Button("Forget server", role: .destructive) { onForget?() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the saved address and signs this app out of every site it has opened.")
+            Text("This removes the saved address from this app.")
         }
     }
 
@@ -42,7 +42,7 @@ struct AddressPromptView: View {
             Text("Campfire")
                 .font(.largeTitle.bold())
                 .accessibilityIdentifier("prompt.title")
-            Text("Enter your Campfire server address. You sign in on the server's own page.")
+            Text("Enter your Campfire server address. You sign in on the server's own page, in the browser.")
                 .font(.body)
                 .foregroundStyle(.secondary)
 
@@ -94,7 +94,7 @@ struct AddressPromptView: View {
             }
 
             if isForgetting {
-                ProgressView("Clearing website data…")
+                ProgressView("Forgetting…")
             }
         }
         .padding(24)

@@ -1,23 +1,13 @@
 import SwiftUI
 
-/// Switches on `AppModel.state`. While browsing, `SafariPresenter` presents
-/// the Safari view full screen over this view; it is never embedded, because
-/// SFSafariViewController must be shown unobscured and presented directly.
+/// Switches on `AppModel.state`. Sign-in is the only time a browser shows,
+/// and the system presents that itself.
 struct RootView: View {
     let model: AppModel
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                SafariPresenter(
-                    url: browsingOrigin?.url,
-                    session: model.browsingSession,
-                    onInitialLoad: { model.initialLoad(success: $0) },
-                    onDone: { model.safariDone() }
-                )
-                .accessibilityHidden(true)
-            }
     }
 
     @ViewBuilder
@@ -27,27 +17,38 @@ struct RootView: View {
             AddressPromptView(
                 error: error,
                 isForgetting: model.isForgetting,
-                onConnect: { model.connect($0) },
+                onConnect: { text in Task { await model.connect(text) } },
                 onForget: model.canForgetFromPrompt ? { Task { await model.forget() } } : nil,
                 onCancel: model.canCancelChange ? { model.cancelChange() } : nil
             )
             .id(model.promptReset)
-        case .browsing:
-            // Covered by the Safari view. Done replaces it with the server screen.
-            Color(.systemBackground)
-        case .serverHome(let origin, let loadFailed):
-            ServerHomeView(
+        case .signedOut(let origin, let notice):
+            SignedOutView(
                 origin: origin,
-                loadFailed: loadFailed,
+                notice: notice,
+                isSigningIn: false,
                 isForgetting: model.isForgetting,
-                onOpen: { model.open() },
+                onSignIn: { Task { await model.signIn() } },
                 onChangeServer: { model.changeServer() },
                 onForget: { Task { await model.forget() } }
             )
+        case .signingIn(let origin):
+            SignedOutView(
+                origin: origin,
+                notice: nil,
+                isSigningIn: true,
+                isForgetting: false,
+                onSignIn: {},
+                onChangeServer: {},
+                onForget: {}
+            )
+        case .signedIn(let origin):
+            if let session = model.session {
+                RoomListView(model: model, session: session)
+                    .id(session.api.credential?.sessionToken)
+            } else {
+                Color(.systemBackground).accessibilityLabel(origin.host)
+            }
         }
-    }
-
-    private var browsingOrigin: ServerOrigin? {
-        if case .browsing(let origin) = model.state { origin } else { nil }
     }
 }

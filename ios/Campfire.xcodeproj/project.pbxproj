@@ -9,22 +9,39 @@
 /* Begin PBXBuildFile section */
 		18CAA59FA6D13D79F80A6606 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9B04AD8B1CABC3D8C6AAF97 /* AppModel.swift */; };
 		46E57EDD896E9E31DE68F7AE /* ServerStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE8E2A7CC0BAFFBEE059F2CB /* ServerStoreTests.swift */; };
-		555C9D7FC4AFC1C8C803D72F /* SignInPageAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 762B2E69BC580D406852201E /* SignInPageAcceptanceTests.swift */; };
 		6627E5BF2F3D23AF70375CCA /* ServerAddressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FEC952B010672CE8D3AD08E /* ServerAddressTests.swift */; };
 		6D4631FAB6C6F2E82C3C3A9F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 417211AFF3E3BA0732632C00 /* RootView.swift */; };
 		751C2A3CE01391C85677A4F1 /* CampfireApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 880ACB4B82C0B9C8976DEEB4 /* CampfireApp.swift */; };
 		7DA620868AE1AFC0615D5372 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4B1940B45C49CA3B1CD1700C /* Assets.xcassets */; };
-		86397DBA066E34C26E6E9626 /* ServerScreenFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87364BEE006A82FFDCDE865A /* ServerScreenFlowTests.swift */; };
 		8D59022D5D3B2E77D6E5B3D7 /* LaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20F86EAE6134D866435C700C /* LaunchTests.swift */; };
-		96223246E1F5C60124204412 /* ServerHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9227FEF63B134B4F789BB419 /* ServerHomeView.swift */; };
 		97C49E37EB00312553629E2D /* ServerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B382E79BF53B32EBD402C540 /* ServerStore.swift */; };
 		A0FF10F646BAAE4B7B2E76B2 /* BuildPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E24FC328F72729FA9DB3671 /* BuildPolicyTests.swift */; };
 		AD2E56087068714B7FFF720C /* AddressPromptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F759E6CD6272E9EB9028CA26 /* AddressPromptView.swift */; };
-		B37CBDB729BD12D4DB2BE79F /* WebsiteDataClearing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FA2060A83D68F01E64EA214 /* WebsiteDataClearing.swift */; };
 		DDBE3A6C283302E2439E1D2A /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63F196D54147BB8DCC88DC36 /* AppModelTests.swift */; };
 		E34FC725A4A1E318B7E22EAD /* ServerAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4865264C7E14B7FDF0C7805 /* ServerAddress.swift */; };
-		FA0AFABD788475C897C12BE4 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93B6AB61761A0C9909DBF0BF /* SafariView.swift */; };
 		A1B2C3D4E5F60718293A4B01 /* WebURL in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F60718293A4B03 /* WebURL */; };
+		432838AC425E3BCCBCCFAA41 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB3E35ED1400BF8E4BB4044 /* ChatModels.swift */; };
+		39A60E39B965971A571F0D4B /* Credential.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2904BDDB4C83B5F3B0701A /* Credential.swift */; };
+		E7C5D320BA02A5A01FD7DA21 /* PKCE.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DA9914544DC71C30CB846B1 /* PKCE.swift */; };
+		D04320126F4F39263505EDB8 /* SignInHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4372F73235560C6E556C6D0F /* SignInHandoff.swift */; };
+		9924227E25E4C568CF640B23 /* WebAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD3622FD3BE9ECC8E01E056 /* WebAuthenticator.swift */; };
+		EF60E6B9E6E2892E6C045231 /* CampfireAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B010EE761E0407788F0D74FF /* CampfireAPI.swift */; };
+		32E1F45E3ABE0240C535668C /* CableClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047406B0BB7D8960E512307A /* CableClient.swift */; };
+		4B52F12F20DD7B1F49B59B4D /* RoomListModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDBF30A2897DA8C5A7693CB /* RoomListModel.swift */; };
+		A1FDEB4E2173099065441145 /* ConversationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13E9BCF3911DD272EEA15104 /* ConversationModel.swift */; };
+		AFD33AE2291478AB26E77846 /* SignedOutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BEDE3A6288549E3CBCABB62 /* SignedOutView.swift */; };
+		3BDB36435295E7A0533CABFD /* RoomListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52EC672C08194ADC33CB656F /* RoomListView.swift */; };
+		512D54E66641F634C72B078C /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98F2055ABF1248FF80E0FFF2 /* AccountView.swift */; };
+		404AB8150AFCBBE62092A800 /* ConversationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C60FE24820E302FB26B00F3F /* ConversationView.swift */; };
+		A46EA8CB22BDC44DA1A6B537 /* StubTransports.swift in Sources */ = {isa = PBXBuildFile; fileRef = C604A8FD8929CAD55F32E030 /* StubTransports.swift */; };
+		7D30A6805FB37FA9468DB217 /* CredentialStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF930F714CB72F1D3FEA1817 /* CredentialStoreTests.swift */; };
+		99A453E6D47DC62640AAB130 /* SignInHandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C219EC6F51F026BEA14CB0 /* SignInHandoffTests.swift */; };
+		9638973E0C201CE26E12C597 /* CampfireAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E0946165CE8465EDF255EE /* CampfireAPITests.swift */; };
+		78040DFF6D3C39958F43A8C6 /* CableClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E022D3F3302BC87BB75613F /* CableClientTests.swift */; };
+		1F945D54612BDB33523CBA1D /* RoomListModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0034E28DE7F490660E1D303 /* RoomListModelTests.swift */; };
+		C61C75530B47D9C8467600D8 /* ConversationModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EB76E92E24F4F87665250B6 /* ConversationModelTests.swift */; };
+		6DA4C918CF20243B9C3D6FE5 /* SignedOutFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6823104FBE2D90CAE70D8647 /* SignedOutFlowTests.swift */; };
+		53157AC3258C7917E90E5B60 /* NativeChatEndToEndTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D4CAE4981B31A9CE517F07 /* NativeChatEndToEndTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -51,12 +68,7 @@
 		4B1940B45C49CA3B1CD1700C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		63F196D54147BB8DCC88DC36 /* AppModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelTests.swift; sourceTree = "<group>"; };
 		6FEC952B010672CE8D3AD08E /* ServerAddressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerAddressTests.swift; sourceTree = "<group>"; };
-		762B2E69BC580D406852201E /* SignInPageAcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInPageAcceptanceTests.swift; sourceTree = "<group>"; };
-		87364BEE006A82FFDCDE865A /* ServerScreenFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerScreenFlowTests.swift; sourceTree = "<group>"; };
 		880ACB4B82C0B9C8976DEEB4 /* CampfireApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampfireApp.swift; sourceTree = "<group>"; };
-		8FA2060A83D68F01E64EA214 /* WebsiteDataClearing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteDataClearing.swift; sourceTree = "<group>"; };
-		9227FEF63B134B4F789BB419 /* ServerHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerHomeView.swift; sourceTree = "<group>"; };
-		93B6AB61761A0C9909DBF0BF /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
 		9E566F8C20DDF35CCBDBFAB5 /* CampfireTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CampfireTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B382E79BF53B32EBD402C540 /* ServerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerStore.swift; sourceTree = "<group>"; };
 		B4865264C7E14B7FDF0C7805 /* ServerAddress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerAddress.swift; sourceTree = "<group>"; };
@@ -65,6 +77,28 @@
 		E978712C4B5B642C44883D6E /* CampfireUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CampfireUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F759E6CD6272E9EB9028CA26 /* AddressPromptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressPromptView.swift; sourceTree = "<group>"; };
 		F807A56F85E9DCAE6C55F396 /* Campfire.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Campfire.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8EB3E35ED1400BF8E4BB4044 /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
+		4D2904BDDB4C83B5F3B0701A /* Credential.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Credential.swift; sourceTree = "<group>"; };
+		2DA9914544DC71C30CB846B1 /* PKCE.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PKCE.swift; sourceTree = "<group>"; };
+		4372F73235560C6E556C6D0F /* SignInHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInHandoff.swift; sourceTree = "<group>"; };
+		ABD3622FD3BE9ECC8E01E056 /* WebAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthenticator.swift; sourceTree = "<group>"; };
+		B010EE761E0407788F0D74FF /* CampfireAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampfireAPI.swift; sourceTree = "<group>"; };
+		047406B0BB7D8960E512307A /* CableClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CableClient.swift; sourceTree = "<group>"; };
+		5FDBF30A2897DA8C5A7693CB /* RoomListModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomListModel.swift; sourceTree = "<group>"; };
+		13E9BCF3911DD272EEA15104 /* ConversationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationModel.swift; sourceTree = "<group>"; };
+		3BEDE3A6288549E3CBCABB62 /* SignedOutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedOutView.swift; sourceTree = "<group>"; };
+		52EC672C08194ADC33CB656F /* RoomListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomListView.swift; sourceTree = "<group>"; };
+		98F2055ABF1248FF80E0FFF2 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		C60FE24820E302FB26B00F3F /* ConversationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationView.swift; sourceTree = "<group>"; };
+		C604A8FD8929CAD55F32E030 /* StubTransports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StubTransports.swift; sourceTree = "<group>"; };
+		DF930F714CB72F1D3FEA1817 /* CredentialStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStoreTests.swift; sourceTree = "<group>"; };
+		B5C219EC6F51F026BEA14CB0 /* SignInHandoffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInHandoffTests.swift; sourceTree = "<group>"; };
+		A6E0946165CE8465EDF255EE /* CampfireAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampfireAPITests.swift; sourceTree = "<group>"; };
+		6E022D3F3302BC87BB75613F /* CableClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CableClientTests.swift; sourceTree = "<group>"; };
+		F0034E28DE7F490660E1D303 /* RoomListModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomListModelTests.swift; sourceTree = "<group>"; };
+		9EB76E92E24F4F87665250B6 /* ConversationModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationModelTests.swift; sourceTree = "<group>"; };
+		6823104FBE2D90CAE70D8647 /* SignedOutFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedOutFlowTests.swift; sourceTree = "<group>"; };
+		36D4CAE4981B31A9CE517F07 /* NativeChatEndToEndTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeChatEndToEndTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -96,6 +130,13 @@
 				3E24FC328F72729FA9DB3671 /* BuildPolicyTests.swift */,
 				6FEC952B010672CE8D3AD08E /* ServerAddressTests.swift */,
 				BE8E2A7CC0BAFFBEE059F2CB /* ServerStoreTests.swift */,
+				C604A8FD8929CAD55F32E030 /* StubTransports.swift */,
+				DF930F714CB72F1D3FEA1817 /* CredentialStoreTests.swift */,
+				B5C219EC6F51F026BEA14CB0 /* SignInHandoffTests.swift */,
+				A6E0946165CE8465EDF255EE /* CampfireAPITests.swift */,
+				6E022D3F3302BC87BB75613F /* CableClientTests.swift */,
+				F0034E28DE7F490660E1D303 /* RoomListModelTests.swift */,
+				9EB76E92E24F4F87665250B6 /* ConversationModelTests.swift */,
 			);
 			path = CampfireTests;
 			sourceTree = "<group>";
@@ -104,8 +145,8 @@
 			isa = PBXGroup;
 			children = (
 				20F86EAE6134D866435C700C /* LaunchTests.swift */,
-				87364BEE006A82FFDCDE865A /* ServerScreenFlowTests.swift */,
-				762B2E69BC580D406852201E /* SignInPageAcceptanceTests.swift */,
+				6823104FBE2D90CAE70D8647 /* SignedOutFlowTests.swift */,
+				36D4CAE4981B31A9CE517F07 /* NativeChatEndToEndTests.swift */,
 			);
 			path = CampfireUITests;
 			sourceTree = "<group>";
@@ -118,11 +159,21 @@
 				4B1940B45C49CA3B1CD1700C /* Assets.xcassets */,
 				880ACB4B82C0B9C8976DEEB4 /* CampfireApp.swift */,
 				417211AFF3E3BA0732632C00 /* RootView.swift */,
-				93B6AB61761A0C9909DBF0BF /* SafariView.swift */,
 				B4865264C7E14B7FDF0C7805 /* ServerAddress.swift */,
-				9227FEF63B134B4F789BB419 /* ServerHomeView.swift */,
 				B382E79BF53B32EBD402C540 /* ServerStore.swift */,
-				8FA2060A83D68F01E64EA214 /* WebsiteDataClearing.swift */,
+				8EB3E35ED1400BF8E4BB4044 /* ChatModels.swift */,
+				4D2904BDDB4C83B5F3B0701A /* Credential.swift */,
+				2DA9914544DC71C30CB846B1 /* PKCE.swift */,
+				4372F73235560C6E556C6D0F /* SignInHandoff.swift */,
+				ABD3622FD3BE9ECC8E01E056 /* WebAuthenticator.swift */,
+				B010EE761E0407788F0D74FF /* CampfireAPI.swift */,
+				047406B0BB7D8960E512307A /* CableClient.swift */,
+				5FDBF30A2897DA8C5A7693CB /* RoomListModel.swift */,
+				13E9BCF3911DD272EEA15104 /* ConversationModel.swift */,
+				3BEDE3A6288549E3CBCABB62 /* SignedOutView.swift */,
+				52EC672C08194ADC33CB656F /* RoomListView.swift */,
+				98F2055ABF1248FF80E0FFF2 /* AccountView.swift */,
+				C60FE24820E302FB26B00F3F /* ConversationView.swift */,
 			);
 			path = Campfire;
 			sourceTree = "<group>";
@@ -259,13 +310,23 @@
 			files = (
 				AD2E56087068714B7FFF720C /* AddressPromptView.swift in Sources */,
 				18CAA59FA6D13D79F80A6606 /* AppModel.swift in Sources */,
+				404AB8150AFCBBE62092A800 /* ConversationView.swift in Sources */,
+				512D54E66641F634C72B078C /* AccountView.swift in Sources */,
+				3BDB36435295E7A0533CABFD /* RoomListView.swift in Sources */,
+				AFD33AE2291478AB26E77846 /* SignedOutView.swift in Sources */,
+				A1FDEB4E2173099065441145 /* ConversationModel.swift in Sources */,
+				4B52F12F20DD7B1F49B59B4D /* RoomListModel.swift in Sources */,
+				32E1F45E3ABE0240C535668C /* CableClient.swift in Sources */,
+				EF60E6B9E6E2892E6C045231 /* CampfireAPI.swift in Sources */,
+				9924227E25E4C568CF640B23 /* WebAuthenticator.swift in Sources */,
+				D04320126F4F39263505EDB8 /* SignInHandoff.swift in Sources */,
+				E7C5D320BA02A5A01FD7DA21 /* PKCE.swift in Sources */,
+				39A60E39B965971A571F0D4B /* Credential.swift in Sources */,
+				432838AC425E3BCCBCCFAA41 /* ChatModels.swift in Sources */,
 				751C2A3CE01391C85677A4F1 /* CampfireApp.swift in Sources */,
 				6D4631FAB6C6F2E82C3C3A9F /* RootView.swift in Sources */,
-				FA0AFABD788475C897C12BE4 /* SafariView.swift in Sources */,
 				E34FC725A4A1E318B7E22EAD /* ServerAddress.swift in Sources */,
-				96223246E1F5C60124204412 /* ServerHomeView.swift in Sources */,
 				97C49E37EB00312553629E2D /* ServerStore.swift in Sources */,
-				B37CBDB729BD12D4DB2BE79F /* WebsiteDataClearing.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -274,6 +335,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				DDBE3A6C283302E2439E1D2A /* AppModelTests.swift in Sources */,
+				C61C75530B47D9C8467600D8 /* ConversationModelTests.swift in Sources */,
+				1F945D54612BDB33523CBA1D /* RoomListModelTests.swift in Sources */,
+				78040DFF6D3C39958F43A8C6 /* CableClientTests.swift in Sources */,
+				9638973E0C201CE26E12C597 /* CampfireAPITests.swift in Sources */,
+				99A453E6D47DC62640AAB130 /* SignInHandoffTests.swift in Sources */,
+				7D30A6805FB37FA9468DB217 /* CredentialStoreTests.swift in Sources */,
+				A46EA8CB22BDC44DA1A6B537 /* StubTransports.swift in Sources */,
 				A0FF10F646BAAE4B7B2E76B2 /* BuildPolicyTests.swift in Sources */,
 				6627E5BF2F3D23AF70375CCA /* ServerAddressTests.swift in Sources */,
 				46E57EDD896E9E31DE68F7AE /* ServerStoreTests.swift in Sources */,
@@ -285,8 +353,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				8D59022D5D3B2E77D6E5B3D7 /* LaunchTests.swift in Sources */,
-				86397DBA066E34C26E6E9626 /* ServerScreenFlowTests.swift in Sources */,
-				555C9D7FC4AFC1C8C803D72F /* SignInPageAcceptanceTests.swift in Sources */,
+				53157AC3258C7917E90E5B60 /* NativeChatEndToEndTests.swift in Sources */,
+				6DA4C918CF20243B9C3D6FE5 /* SignedOutFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -358,7 +426,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -379,7 +447,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -461,7 +529,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -476,7 +544,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -512,8 +580,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_CFBundleDisplayName = Campfire;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Campfire uses the camera only when you choose to take a photo or video to attach to a message.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Campfire uses the microphone only when you choose to record a video to attach to a message.";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -535,8 +602,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_KEY_CFBundleDisplayName = Campfire;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Campfire uses the camera only when you choose to take a photo or video to attach to a message.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Campfire uses the microphone only when you choose to record a video to attach to a message.";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
