@@ -100,8 +100,17 @@ struct CampfireAPI: Sendable {
         try await request("GET", "/native/session")
     }
 
+    /// Ends the session on the server. Succeeds when the server ended it,
+    /// or says in its own words that it was already gone. A refusal from in
+    /// front of the server (Cloudflare Access) proves neither, and throws.
     func signOut() async throws {
-        _ = try await send("DELETE", "/native/session", body: nil, authorized: true, unauthorized: .sessionExpired)
+        do {
+            _ = try await send("DELETE", "/native/session", body: nil, authorized: true, unauthorized: .sessionExpired)
+        } catch let refusal as Refusal where refusal.error == .sessionExpired && refusal.fromServer {
+            return
+        } catch let refusal as Refusal {
+            throw refusal.error
+        }
     }
 
     // MARK: Rooms and messages
@@ -168,7 +177,12 @@ struct CampfireAPI: Sendable {
         _ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil,
         authorized: Bool = true, unauthorized: APIError = .sessionExpired
     ) async throws -> Response {
-        let data = try await send(method, path, query: query, body: body, authorized: authorized, unauthorized: unauthorized)
+        let data: Data
+        do {
+            data = try await send(method, path, query: query, body: body, authorized: authorized, unauthorized: unauthorized)
+        } catch let refusal as Refusal {
+            throw refusal.error
+        }
         do {
             return try ChatJSON.decoder().decode(Response.self, from: data)
         } catch {
@@ -205,7 +219,24 @@ struct CampfireAPI: Sendable {
         }
 
         if (200..<300).contains(response.statusCode) { return data }
-        throw Self.error(status: response.statusCode, data: data, unauthorized: unauthorized)
+        throw Refusal(
+            error: Self.error(status: response.statusCode, data: data, unauthorized: unauthorized),
+            fromServer: Self.serverCode(data) != nil
+        )
+    }
+
+    /// An error answer, and whether the server itself gave it (its answers
+    /// are JSON with an `error` code) or something in front of it did.
+    private struct Refusal: Error {
+        let error: APIError
+        let fromServer: Bool
+    }
+
+    private static func serverCode(_ data: Data) -> String? {
+        struct Body: Decodable {
+            let error: String
+        }
+        return (try? JSONDecoder().decode(Body.self, from: data))?.error
     }
 
     /// The server's own refusals are JSON with an `error` code. Anything
@@ -213,10 +244,7 @@ struct CampfireAPI: Sendable {
     /// answers a request it won't admit with a redirect to its sign-in page
     /// or a bare 401 or 403.
     static func error(status: Int, data: Data, unauthorized: APIError) -> APIError {
-        struct Refusal: Decodable {
-            let error: String
-        }
-        let code = (try? JSONDecoder().decode(Refusal.self, from: data))?.error
+        let code = serverCode(data)
 
         switch (status, code) {
         case (401, "invalid_grant"): return .signInRefused

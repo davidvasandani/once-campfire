@@ -245,11 +245,14 @@ final class ConversationModel {
                 return
             }
             // Anything held inside the page's span that the page no longer
-            // has was deleted.
+            // has was deleted. A short page is the whole room, so its span
+            // reaches back to the start.
             let kept = Set(page.map(\.id))
-            for message in messages where !kept.contains(message.id) && !precedes(message, first) && !precedes(last, message) {
-                byID[message.id] = nil
+            let wholeRoom = page.count < CampfireAPI.pageSize
+            for message in messages where !kept.contains(message.id) && !precedes(last, message) {
+                if wholeRoom || !precedes(message, first) { byID[message.id] = nil }
             }
+            if wholeRoom { hasOlder = false }
             upsert(page)
             publish()
             refreshed = true

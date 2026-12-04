@@ -232,17 +232,10 @@ final class AppModel {
     }
 
     /// True when the server no longer has the session: it ended it now, or
-    /// says it was already gone.
+    /// said itself that it was already gone.
     private func revoke() async -> Bool {
         guard let api = session?.api else { return true }
-        do {
-            try await api.signOut()
-            return true
-        } catch APIError.sessionExpired {
-            return true
-        } catch {
-            return false
-        }
+        return (try? await api.signOut()) != nil
     }
 
     /// Loads who is signed in, for the account screen.

@@ -312,6 +312,16 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.state, .signedOut(origin, nil))
     }
 
+    func testSignOutTurnedAwayByAccessSaysTheServerStillHasTheSession() async {
+        await signedIn()
+        http.handle { _ in StubHTTP.Reply(status: 302, headers: ["Location": "https://team.cloudflareaccess.com/"]) }
+
+        await model.signOut()
+
+        XCTAssertEqual(model.state, .signedOut(origin, .signedOutHereOnly))
+        XCTAssertNil(credentials.load(for: origin))
+    }
+
     func testAnExpiredSessionClearsTheCredentialAndAsksForSignIn() async {
         await signedIn()
 

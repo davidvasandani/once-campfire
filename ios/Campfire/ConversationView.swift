@@ -8,6 +8,7 @@ struct ConversationView: View {
     @State private var draft = ""
     @FocusState private var composing: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let bottom = "conversation.bottom"
 
@@ -32,7 +33,11 @@ struct ConversationView: View {
         }
         .navigationTitle(model.room.name)
         .navigationBarTitleDisplayMode(.inline)
-        .task {
+        // Following a room tells the server it is being read, which holds
+        // back its unread mark. In the background nobody is reading, so the
+        // connection is dropped and made again on return.
+        .task(id: scenePhase == .background) {
+            guard scenePhase != .background else { return }
             onRead()
             await model.run()
         }

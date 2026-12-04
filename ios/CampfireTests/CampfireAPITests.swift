@@ -121,6 +121,29 @@ final class CampfireAPITests: XCTestCase {
         XCTAssertEqual(http.requests.map(\.route), ["DELETE /native/session"])
     }
 
+    func testSignOutCountsTheServerSayingTheSessionIsAlreadyGone() async throws {
+        http.handle { _ in .error("unauthorized", status: 401) }
+
+        try await api.signOut()
+    }
+
+    func testSignOutTurnedAwayBeforeTheServerIsNotASignOut() async {
+        let denials = [
+            StubHTTP.Reply(status: 302, headers: ["Location": "https://team.cloudflareaccess.com/cdn-cgi/access/login"]),
+            StubHTTP.Reply(status: 403, body: Data("<html>Forbidden</html>".utf8)),
+            StubHTTP.Reply(status: 502),
+        ]
+        for reply in denials {
+            http.handle { _ in reply }
+            do {
+                try await api.signOut()
+                XCTFail("status \(reply.status) is not a sign-out")
+            } catch {
+                XCTAssertNotNil(error as? APIError)
+            }
+        }
+    }
+
     func testErrorMapping() async {
         let html = StubHTTP.Reply(status: 404, body: Data("<html>Not found</html>".utf8))
         let cases: [(StubHTTP.Reply, APIError)] = [

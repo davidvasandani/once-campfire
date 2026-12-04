@@ -462,6 +462,33 @@ final class ConversationModelTests: XCTestCase {
         await eventually("corrected") { ids == [1, 3, 4, 5] && model.messages[2].body.plainText == "edited while away" }
     }
 
+    func testADeletionAtTheStartOfAShortRoomIsCorrectedOnReconnecting() async {
+        server.seed(1...3)
+        let first = await goLive()
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(1)
+        _ = await subscribe(1)
+
+        await eventually("corrected") { ids == [2, 3] }
+    }
+
+    func testOlderPagesAreKeptWhenTheLatestPageIsRefreshed() async {
+        server.seed(1...50)
+        let first = await goLive()
+        await model.loadOlder()
+        XCTAssertEqual(ids, Array(1...50))
+
+        first.push(["type": "disconnect", "reason": "remote", "reconnect": true])
+        await eventually("reconnecting") { model.connection == .reconnecting }
+        server.remove(30)
+        _ = await subscribe(1)
+
+        await eventually("corrected") { !ids.contains(30) }
+        XCTAssertEqual(ids, Array(1...29) + Array(31...50))
+    }
+
     func testAChangeMadeBetweenLoadingAndSubscribingIsCorrected() async {
         server.seed(1...3)
         running = Task { await model.run() }
